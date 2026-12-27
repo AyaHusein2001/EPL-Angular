@@ -50,7 +50,7 @@ async function call(
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
   const text = await response.text();
-  return { status: response.status, text, body: JSON.parse(text) };
+  return { status: response.status, text, body: text ? JSON.parse(text) : undefined };
 }
 
 async function tokenFor(username: string): Promise<string> {
@@ -321,6 +321,174 @@ describe('API', () => {
     });
   });
 
+  // In the seed, fan1 holds B7 to B9 for match 4, which overlaps match 5. Fan2 holds A10 for match 12.
+  describe('reservations', () => {
+    const HOUR = 60 * 60 * 1000;
+    let fan1: string;
+    let fan2: string;
+    beforeEach(async () => {
+      [fan1, fan2] = [await tokenFor('fan1'), await tokenFor('fan2')];
+    });
+    const reserve = (token: string | undefined, matchId: unknown, seats: unknown, extra = {}) =>
+      call('POST', '/reservations', { token, body: { matchId, seats, ...extra } });
+    const cancel = (token: string | undefined, id: number) =>
+      call('DELETE', `/reservations/${id}`, { token });
+    const seatsOf = async (id: number) => (await call('GET', `/matches/${id}/seats`)).body;
+    const kickOffIn = (matchId: number, ms: number) => {
+      data.matches[matchId - 1].kickoff = new Date(Date.now() + ms).toISOString();
+    };
+
+    it('reserves several seats for the user of the token, whatever the body says', async () => {
+      const { status, body } = await reserve(fan1, 6, ['L24', 'A1'], {
+        id: 1,
+        userId: 4,
+        ticketNumber: 'MINE',
+        note: 'x',
+      });
+      assert.equal(status, 201);
+      const { ticketNumber, createdAt, ...rest } = body;
+      assert.deepEqual(rest, { id: 6, userId: 3, matchId: 6, seats: ['L24', 'A1'] });
+      assert.match(ticketNumber, /^EPL-[0-9A-F]{10}$/);
+      assert.ok(Math.abs(Date.now() - Date.parse(createdAt)) < 60_000);
+      assert.deepEqual(data.reservations.at(-1), body);
+      assert.deepEqual(await seatsOf(6), ['L24', 'A1']);
+    });
+
+    it('returns 409 with the taken seats, and reserves none', async () => {
+      const before = JSON.stringify(data.reservations);
+      const { status, body } = await reserve(fan2, 4, ['B6', 'B7', 'B9']);
+      assert.equal(status, 409);
+      assert.deepEqual(body.takenSeats, ['B7', 'B9']);
+      assert.ok(!JSON.stringify(body).includes('userId'));
+      assert.equal(JSON.stringify(data.reservations), before);
+    });
+
+    it('gives a seat to only one of many simultaneous requests', async () => {
+      const answers = await Promise.all(
+        Array.from({ length: 10 }, (_, i) => reserve(i % 2 ? fan1 : fan2, 6, ['C3', `D${i + 1}`])),
+      );
+      const statuses = answers.map(({ status }) => status).sort();
+      assert.deepEqual(statuses, [201, ...Array(9).fill(409)]);
+      assert.equal((await seatsOf(6)).length, 2);
+    });
+
+    it('returns 400 for an unknown match or wrong seats, and saves nothing', async () => {
+      const before = JSON.stringify(data.reservations);
+      // Match 6 is in a lounge of 12 rows (A to L) of 24 seats.
+      const wrong: [unknown, unknown][] = [
+        [99, ['A1']],
+        ['6', ['A1']],
+        [undefined, ['A1']],
+        [6, undefined],
+        [6, []],
+        [6, 'A1'],
+        [6, [1]],
+        [6, [null]],
+        [6, ['A1', 'A1']],
+        ...['M1', 'A25', 'A0', 'A-1', 'a1', 'A01', 'A1.0', ' A1', 'A', '', '1', 'AA1', 'A1e0'].map(
+          (seat): [number, string[]] => [6, ['B1', seat]],
+        ),
+      ];
+      for (const [matchId, seats] of wrong) {
+        const { status } = await reserve(fan1, matchId, seats);
+        assert.equal(status, 400, JSON.stringify([matchId, seats]));
+      }
+      assert.equal((await call('POST', '/reservations', { token: fan1 })).status, 400);
+      assert.equal(JSON.stringify(data.reservations), before);
+    });
+
+    it('refuses a match that has started or finished', async () => {
+      assert.equal((await reserve(fan2, 1, ['A1'])).status, 409);
+      kickOffIn(6, -1000);
+      const { status, body } = await reserve(fan2, 6, ['A1']);
+      assert.equal(status, 409);
+      assert.match(body.message, /has started/);
+      assert.equal(data.reservations.length, 5);
+    });
+
+    it("refuses a match that overlaps another of the fan's, and names the reservation", async () => {
+      const { status, body } = await reserve(fan1, 5, ['A1']);
+      assert.equal(status, 409);
+      assert.deepEqual(body.conflictingReservation, data.reservations[2]);
+      // The other fan has no reservation at that time.
+      assert.equal((await reserve(fan2, 5, ['A1'])).status, 201);
+    });
+
+    it('counts matches less than 2 hours apart as overlapping, before or after', async () => {
+      const kickoff = Date.parse(data.matches[3].kickoff);
+      for (const [hours, expected] of [
+        [1.99, 409],
+        [-1.99, 409],
+        [2, 201],
+        [-2, 201],
+      ]) {
+        data.matches[4].kickoff = new Date(kickoff + hours * HOUR).toISOString();
+        const { status, body } = await reserve(fan1, 5, ['A1']);
+        assert.equal(status, expected, `${hours} hours`);
+        if (status === 201) assert.equal((await cancel(fan1, body.id)).status, 204);
+      }
+    });
+
+    it('allows more seats for the same match, each with its own ticket number', async () => {
+      const tickets = new Set(data.reservations.map(({ ticketNumber }) => ticketNumber));
+      for (const seat of ['A1', 'A2', 'A3']) {
+        const { status, body } = await reserve(fan1, 4, [seat]);
+        assert.equal(status, 201);
+        tickets.add(body.ticketNumber);
+      }
+      assert.equal(tickets.size, 8);
+    });
+
+    it('cancels a reservation, which frees its seats and the time', async () => {
+      const { status, text } = await cancel(fan1, 3);
+      assert.equal(status, 204);
+      assert.equal(text, '');
+      assert.deepEqual(await seatsOf(4), []);
+      assert.equal((await call('GET', '/reservations/3', { token: fan1 })).status, 404);
+      assert.equal((await cancel(fan1, 3)).status, 404);
+      assert.equal((await reserve(fan1, 5, ['A1'])).status, 201);
+      assert.equal((await reserve(fan2, 12, ['B7'])).status, 201);
+    });
+
+    it('never gives the id of a cancelled reservation to a new one', async () => {
+      assert.equal((await cancel(fan2, 5)).status, 204);
+      assert.equal((await reserve(fan2, 12, ['A10'])).body.id, 6);
+    });
+
+    it('cancels only until 72 hours before kick-off', async () => {
+      kickOffIn(4, 72 * HOUR - 1000);
+      const late = await cancel(fan1, 3);
+      assert.equal(late.status, 409);
+      assert.match(late.body.message, /72 hours/);
+      assert.equal((await cancel(fan1, 1)).status, 409); // Finished
+      assert.equal(data.reservations.length, 5);
+      // A minute of room, because time passes before the server looks.
+      kickOffIn(4, 72 * HOUR + 60_000);
+      assert.equal((await cancel(fan1, 3)).status, 204);
+    });
+
+    it("does not cancel another fan's reservation, or say that it exists", async () => {
+      const others = await cancel(fan2, 3);
+      const unknown = await cancel(fan2, 99);
+      assert.equal(others.status, 404);
+      assert.deepEqual(others.body, unknown.body);
+      assert.equal(data.reservations.length, 5);
+    });
+
+    it('is only for fans', async () => {
+      const refused: [string | undefined, number][] = [
+        [undefined, 401],
+        [await tokenFor('manager'), 403],
+        [await tokenFor('admin'), 403],
+      ];
+      for (const [token, expected] of refused) {
+        assert.equal((await reserve(token, 6, ['A1'])).status, expected);
+        assert.equal((await cancel(token, 3)).status, expected);
+      }
+      assert.equal(data.reservations.length, 5);
+    });
+  });
+
   describe('access', () => {
     let tokens: Record<'admin' | 'manager' | 'fan1', string>;
     beforeEach(async () => {
@@ -398,8 +566,10 @@ describe('API', () => {
 
     it('closes every other route', async () => {
       const attempts: [string, string][] = [
-        ['POST', '/reservations'],
-        ['DELETE', '/reservations/1'],
+        ['PUT', '/reservations/3'],
+        ['PATCH', '/reservations/3'],
+        ['DELETE', '/reservations'],
+        ['POST', '/matches/5/reservations'],
         ['PATCH', '/users/3'],
         ['DELETE', '/users/4'],
         ['DELETE', '/matches/1'],

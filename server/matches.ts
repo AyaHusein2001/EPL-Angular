@@ -1,6 +1,7 @@
 import type { RequestHandler, Response } from 'express';
 import { matchPhase } from '../src/app/shared/models/match-schedule.ts';
 import type { Match, MatchInput } from '../src/app/shared/models/match.model.ts';
+import type { Reservation } from '../src/app/shared/models/reservation.model.ts';
 import { isCalendarDate } from '../src/app/shared/validators/account-rules.ts';
 import { isFutureKickoff, isSameName } from '../src/app/shared/validators/match-rules.ts';
 import type { Database } from './db.model.ts';
@@ -48,7 +49,10 @@ export function updateMatch(store: MatchStore): RequestHandler {
       return;
     }
     // Another stadium may not have the seats that fans already hold.
-    if (body['stadiumId'] !== current.stadiumId && reservedSeats(store, current.id).length) {
+    if (
+      body['stadiumId'] !== current.stadiumId &&
+      reservedSeats(store.all().reservations, current.id).length
+    ) {
       refuse(res, 409, 'The stadium cannot change, because seats are already reserved.');
       return;
     }
@@ -62,7 +66,7 @@ export function updateMatch(store: MatchStore): RequestHandler {
 export function listReservedSeats(store: MatchStore): RequestHandler {
   return (req, res) => {
     const match = findMatch(store, req.params['id']);
-    if (match) res.json(reservedSeats(store, match.id));
+    if (match) res.json(reservedSeats(store.all().reservations, match.id));
     else refuse(res, 404, 'Not found.');
   };
 }
@@ -71,15 +75,16 @@ function findMatch(store: MatchStore, id: unknown): Match | undefined {
   return store.all().matches.find((match) => String(match.id) === id);
 }
 
-function reservedSeats(store: MatchStore, matchId: number): string[] {
-  return store
-    .all()
-    .reservations.filter((reservation) => reservation.matchId === matchId)
+/** The labels of the seats reserved for a match, by anyone. */
+export function reservedSeats(reservations: Reservation[], matchId: number): string[] {
+  return reservations
+    .filter((reservation) => reservation.matchId === matchId)
     .flatMap(({ seats }) => seats);
 }
 
-function refuse(res: Response, status: number, message: string): void {
-  res.status(status).json({ message });
+/** Answers with an error. `details` helps the client respond to it. */
+export function refuse(res: Response, status: number, message: string, details?: object): void {
+  res.status(status).json({ message, ...details });
 }
 
 /** Copies the fields one by one, so a client cannot change the id or add others. Check them first. */

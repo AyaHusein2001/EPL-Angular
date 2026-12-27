@@ -81,6 +81,14 @@ Match dates are stored as ISO 8601 with a time zone. Show them with the `cairoDa
 
 Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are returned as `{ "message": "..." }`. Creating or updating a match, or adding a stadium, returns 400 when it breaks a rule. Adding a stadium returns 409 when its name is in use. Updating a match returns 409 when the match is finished, or when its stadium would change after seats are reserved.
 
+`POST /reservations` takes `{ "matchId": 6, "seats": ["B7", "B8"] }` and reserves all the seats or none. It returns 400 for an unknown match, or for seats that are missing, listed twice or outside the lounge, and 409 in these cases:
+
+- A seat is taken: `takenSeats` lists the taken ones.
+- The fan has a reservation for another match that kicks off less than 2 hours before or after: `conflictingReservation` holds it.
+- The match has started.
+
+`DELETE /reservations/:id` cancels the whole reservation and returns 204. It returns 409 less than 72 hours before kick-off.
+
 | Route                                               | Who can use it                         |
 | --------------------------------------------------- | -------------------------------------- |
 | `POST /auth/register`, `POST /auth/login`           | Anyone                                 |
@@ -91,6 +99,7 @@ Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are 
 | `GET /users`                                        | Administrators                         |
 | `GET /users/:id`                                    | Administrators, or the user themselves |
 | `GET /reservations` (and `/:id`)                    | Fans, for their own reservations       |
+| `POST /reservations`, `DELETE /reservations/:id`    | Fans, for their own reservations       |
 
 Login returns `{ token, user }`. Send the token as `Authorization: Bearer <token>`. It lasts 2 hours and holds the user id (`sub`), `role` and expiry (`exp`).
 

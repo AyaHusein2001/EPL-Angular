@@ -5,6 +5,8 @@ import { allow, authenticate, currentUser, forbid, login, register, toPublicUser
 import type { Database } from './db.model.ts';
 import type { MatchStore } from './matches.ts';
 import { createMatch, listReservedSeats, updateMatch } from './matches.ts';
+import type { ReservationStore } from './reservations.ts';
+import { cancelReservation, createReservation } from './reservations.ts';
 import type { StadiumStore } from './stadiums.ts';
 import { createStadium } from './stadiums.ts';
 
@@ -48,6 +50,24 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
       crud.db.write();
     },
   };
+  // Counts on after a cancellation, so an old page cannot cancel a newer reservation by its id.
+  let lastReservationId = Math.max(0, ...db().reservations.map(({ id }) => id));
+  const reservations: ReservationStore = {
+    all: db,
+    nextId: () => ++lastReservationId,
+    add: (reservation) => {
+      db().reservations.push(reservation);
+      crud.db.write();
+    },
+    remove: (id) => {
+      const list = db().reservations;
+      list.splice(
+        list.findIndex((reservation) => reservation.id === id),
+        1,
+      );
+      crud.db.write();
+    },
+  };
   const signedIn = authenticate(users, jwtSecret);
 
   const app = jsonServer.create();
@@ -83,7 +103,7 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
     else notFound(res);
   });
 
-  // Reservations: fans read their own. Writes stay closed here.
+  // Reservations: fans read, create and cancel their own. Never open these to JSON Server's router.
   app.get('/reservations', signedIn, allow('fan'), (_req, res) => {
     const { id } = currentUser(res);
     res.json(db().reservations.filter((reservation) => reservation.userId === id));
@@ -97,6 +117,8 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
     if (reservation) res.json(reservation);
     else notFound(res);
   });
+  app.post('/reservations', signedIn, allow('fan'), createReservation(reservations));
+  app.delete('/reservations/:id', signedIn, allow('fan'), cancelReservation(reservations));
 
   // Everything else is closed.
   app.use(['/matches', '/teams', '/stadiums', '/users', '/reservations'], signedIn, (_req, res) =>
