@@ -1,7 +1,17 @@
+import { compareSync, hashSync } from 'bcryptjs';
 import type { RequestHandler } from 'express';
 import { matchPhase } from '../src/app/shared/models/match-schedule.ts';
+import { isStrongPassword } from '../src/app/shared/validators/account-rules.ts';
 import type { UserStore } from './auth.ts';
-import { currentUser } from './auth.ts';
+import {
+  currentUser,
+  forbid,
+  PASSWORD_RULE,
+  personalData,
+  personalDataProblem,
+  toPublicUser,
+} from './auth.ts';
+import type { StoredUser } from './db.model.ts';
 import { refuse } from './matches.ts';
 import type { ReservationStore } from './reservations.ts';
 
@@ -32,5 +42,53 @@ export function removeUser(users: UserStore, store: ReservationStore): RequestHa
     }
     users.remove(user.id);
     res.status(204).end();
+  };
+}
+
+/**
+ * Changes the personal data of the signed-in user, and the password if a new one is sent. Username,
+ * email, role and status in the body are ignored. Use after `authenticate`.
+ */
+export function updateProfile(users: UserStore): RequestHandler {
+  return (req, res) => {
+    const user = currentUser(res);
+    if (String(user.id) !== req.params['id']) {
+      forbid(res);
+      return;
+    }
+    const body: Record<string, unknown> = req.body ?? {};
+    const problem = personalDataProblem(body);
+    if (problem) {
+      refuse(res, 400, problem);
+      return;
+    }
+    const { currentPassword, newPassword } = body;
+    let { passwordHash } = user;
+    if (newPassword != null) {
+      if (typeof newPassword !== 'string' || !isStrongPassword(newPassword)) {
+        refuse(res, 400, `newPassword ${PASSWORD_RULE}`);
+        return;
+      }
+      if (typeof currentPassword !== 'string' || !compareSync(currentPassword, passwordHash)) {
+        // Not 401 or 403: the session is fine. `field` lets the form show it in the right place.
+        refuse(res, 400, 'The current password is wrong.', { field: 'currentPassword' });
+        return;
+      }
+      passwordHash = hashSync(newPassword, 10);
+    }
+
+    // Every stored field is listed, so an address that was left out is removed.
+    const { id, username, email, role, status } = user;
+    const updated: StoredUser = {
+      id,
+      username,
+      ...personalData(body),
+      email,
+      role,
+      status,
+      passwordHash,
+    };
+    users.update(updated);
+    res.json(toPublicUser(updated));
   };
 }

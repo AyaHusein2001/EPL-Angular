@@ -18,7 +18,7 @@ import type { ReservationStore } from './reservations.ts';
 import { cancelReservation, createReservation } from './reservations.ts';
 import type { StadiumStore } from './stadiums.ts';
 import { createStadium } from './stadiums.ts';
-import { removeUser } from './users.ts';
+import { removeUser, updateProfile } from './users.ts';
 
 interface AppOptions {
   /** Path of the JSON file, or the data itself to keep it in memory. */
@@ -119,6 +119,7 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
   app.put('/matches/:id', signedIn, allow('manager'), updateMatch(matches));
 
   // Users: administrators read, approve and remove all, everyone else reads only their own record.
+  // Personal data is changed only by its owner.
   app.get('/users', signedIn, allow('administrator'), (_req, res) => {
     res.json(db().users.map(toPublicUser));
   });
@@ -132,6 +133,7 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
     if (user) res.json(toPublicUser(user));
     else notFound(res);
   });
+  app.put('/users/:id', signedIn, updateProfile(users));
   app.post('/users/:id/approval', signedIn, allow('administrator'), approveUser(users));
   app.delete('/users/:id', signedIn, allow('administrator'), removeUser(users, reservations));
 

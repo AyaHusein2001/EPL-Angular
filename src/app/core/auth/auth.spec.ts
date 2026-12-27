@@ -99,6 +99,17 @@ describe('Auth', () => {
     expect(auth.user()?.firstName).toBe('Salma');
   });
 
+  it('should show and keep a changed name, but only for the same user', () => {
+    const auth = start();
+    logIn(auth);
+    const token = auth.token();
+    auth.updateUser({ ...FAN, firstName: 'Sara' });
+    auth.updateUser({ ...FAN, id: FAN.id + 1, firstName: 'Other' });
+    expect(auth.user()?.firstName).toBe('Sara');
+    expect(auth.token()).toBe(token);
+    expect(start().user()?.firstName).toBe('Sara');
+  });
+
   it('should not store personal details it does not need', () => {
     logIn(start());
     const stored = JSON.stringify({ ...localStorage });

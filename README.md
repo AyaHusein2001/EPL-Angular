@@ -48,7 +48,7 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - Each feature has a `<feature>.routes.ts` file, lazy loaded from `app.routes.ts`. Give every page route a `title`; the app name is added to it automatically.
 - The app shell supplies the page container and the `<main>` element, so pages start with an `<h1>`.
 - Inject `API_URL` from `@core/config/api-url` for the API address. Do not import the environment files in features.
-- Read and write matches, teams and stadiums through `MatchApi`, `TeamApi` and `StadiumApi` in `@core/api`. Match reads already include the teams and the stadium. `ReservationApi` reads, creates and cancels the fan's own reservations. `UserApi` lists, approves and removes users, for administrators. `LiveSeats` follows the reserved seats of a match while a page is open. Components never call `HttpClient`.
+- Read and write matches, teams and stadiums through `MatchApi`, `TeamApi` and `StadiumApi` in `@core/api`. Match reads already include the teams and the stadium. `ReservationApi` reads, creates and cancels the fan's own reservations. `UserApi` lists, approves and removes users for administrators, and reads and updates the user's own profile. `LiveSeats` follows the reserved seats of a match while a page is open. Components never call `HttpClient`.
 - Rules for personal data (password strength, email, birth date, governorates) are in `shared/validators/account-rules.ts`, which the forms and the API both use.
 - Rules for matches (future kick-off, three different officials) are in `shared/validators/match-rules.ts`, also used by both.
 - Rules for stadiums (at most 20 rows of 30 seats) are in `shared/validators/stadium-rules.ts`, also used by both.
@@ -89,6 +89,8 @@ Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are 
 
 `POST /users/:id/approval` approves a pending account, which can then log in with the role it asked for. It takes no body, returns the user, and returns 404 for an unknown user.
 
+`PUT /users/:id` changes your own first name, last name, birth date, gender, city and address, and returns the user. Send all of them; an address that is left out is removed. Username, email, role and status are ignored. To change the password, add `currentPassword` and `newPassword`. A wrong current password returns 400 with `"field": "currentPassword"`.
+
 `DELETE /users/:id` removes an account and returns 204. Its reservations for upcoming matches are deleted, which frees the seats; older ones are kept. Its token stops working at once. It returns 409 for your own account.
 
 `DELETE /reservations/:id` cancels the whole reservation and returns 204. It returns 409 less than 72 hours before kick-off.
@@ -102,6 +104,7 @@ Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are 
 | `POST /stadiums`                                    | Managers                               |
 | `GET /users`                                        | Administrators                         |
 | `GET /users/:id`                                    | Administrators, or the user themselves |
+| `PUT /users/:id`                                    | The user themselves                    |
 | `POST /users/:id/approval`, `DELETE /users/:id`     | Administrators                         |
 | `GET /reservations` (and `/:id`)                    | Fans, for their own reservations       |
 | `POST /reservations`, `DELETE /reservations/:id`    | Fans, for their own reservations       |

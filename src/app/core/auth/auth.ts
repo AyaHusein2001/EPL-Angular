@@ -38,6 +38,13 @@ export class Auth {
     );
   }
 
+  /** Shows a changed name at once. Call it after the user saves their profile. */
+  updateUser(user: User): void {
+    const session = this.session();
+    if (session?.user.id !== user.id) return;
+    this.session.set(saveSession({ token: session.token, user }));
+  }
+
   logout(): void {
     this.endSession();
     void this.router.navigateByUrl('/');

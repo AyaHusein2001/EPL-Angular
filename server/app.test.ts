@@ -611,6 +611,102 @@ describe('API', () => {
     });
   });
 
+  describe('editing the profile', () => {
+    const DETAILS = {
+      firstName: 'Sara',
+      lastName: 'Nabil',
+      birthDate: '1998-01-02',
+      gender: 'male',
+      city: 'Giza',
+      address: '1 New Street',
+    };
+    const edit = (token: string | undefined, body: object, id = 3) =>
+      call('PUT', `/users/${id}`, { token, body });
+    const canLogIn = async (password: string) =>
+      (await call('POST', '/auth/login', { body: { username: 'fan1', password } })).status === 200;
+    let fan: string;
+    beforeEach(async () => {
+      fan = await tokenFor('fan1');
+    });
+
+    it('saves the personal data and leaves everything else alone', async () => {
+      const before = structuredClone(data.users);
+      const { status, body, text } = await edit(fan, {
+        ...DETAILS,
+        firstName: ' Sara ',
+        id: 1,
+        username: 'root',
+        email: 'root@example.com',
+        role: 'administrator',
+        status: 'pending',
+        passwordHash: 'x',
+        note: 'x',
+      });
+      assert.equal(status, 200);
+      assert.ok(!text.includes('passwordHash'));
+      assert.equal(body.firstName, 'Sara');
+      assert.deepEqual(
+        data.users,
+        before.map((user) => (user.id === 3 ? { ...user, ...DETAILS } : user)),
+      );
+      assert.deepEqual((await call('GET', '/users/3', { token: fan })).body, body);
+    });
+
+    it('removes an address that is left out or empty', async () => {
+      const { address: _, ...rest } = DETAILS;
+      for (const body of [rest, { ...rest, address: ' ' }]) {
+        await edit(fan, DETAILS);
+        assert.equal((await edit(fan, body)).status, 200);
+        assert.ok(!('address' in data.users[2]));
+      }
+    });
+
+    it('returns 400 for missing or invalid details, and saves nothing', async () => {
+      const before = structuredClone(data.users);
+      for (const wrong of [
+        { firstName: ' ' },
+        { lastName: undefined },
+        { birthDate: '2999-01-01' },
+        { gender: 'other' },
+        { city: 'Paris' },
+        { address: 5 },
+      ]) {
+        const { status } = await edit(fan, { ...DETAILS, ...wrong });
+        assert.equal(status, 400, JSON.stringify(wrong));
+      }
+      assert.deepEqual(data.users, before);
+    });
+
+    it('changes the password only with the current one', async () => {
+      const before = structuredClone(data.users);
+      const newPassword = 'Secret@2028';
+      for (const currentPassword of [undefined, '', 'Wrong@2027', 5]) {
+        const { status, body } = await edit(fan, { ...DETAILS, currentPassword, newPassword });
+        assert.equal(status, 400);
+        assert.equal(body.field, 'currentPassword');
+      }
+      const currentPassword = DEMO_PASSWORD;
+      for (const weak of ['short', '', 5]) {
+        const { status } = await edit(fan, { ...DETAILS, currentPassword, newPassword: weak });
+        assert.equal(status, 400);
+      }
+      assert.deepEqual(data.users, before);
+
+      assert.equal((await edit(fan, { ...DETAILS, currentPassword, newPassword })).status, 200);
+      assert.equal(await canLogIn(newPassword), true);
+      assert.equal(await canLogIn(DEMO_PASSWORD), false);
+    });
+
+    it('is only for the owner, not even for administrators', async () => {
+      const before = structuredClone(data.users);
+      assert.equal((await edit(undefined, DETAILS)).status, 401);
+      assert.equal((await edit(fan, DETAILS, 4)).status, 403);
+      assert.equal((await edit(await tokenFor('manager'), DETAILS)).status, 403);
+      assert.equal((await edit(await tokenFor('admin'), DETAILS)).status, 403);
+      assert.deepEqual(data.users, before);
+    });
+  });
+
   describe('access', () => {
     let tokens: Record<'admin' | 'manager' | 'fan1', string>;
     beforeEach(async () => {

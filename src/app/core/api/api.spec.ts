@@ -6,6 +6,7 @@ import { API_URL } from '@core/config/api-url';
 import { Match, MatchInput } from '@shared/models/match.model';
 import { Stadium, StadiumInput } from '@shared/models/stadium.model';
 import { Team } from '@shared/models/team.model';
+import { ProfileInput } from '@shared/models/user.model';
 import { MatchApi } from './match-api';
 import { ReservationApi } from './reservation-api';
 import { StadiumApi } from './stadium-api';
@@ -66,6 +67,25 @@ describe('data services', () => {
     const approved = firstValueFrom(TestBed.inject(UserApi).approve(5));
     respond('POST', '/users/5/approval', { ...user, status: 'approved' });
     expect((await approved).status).toBe('approved');
+  });
+
+  it('should read and update one user', async () => {
+    const one = firstValueFrom(TestBed.inject(UserApi).get(5));
+    respond('GET', '/users/5', { id: 5 });
+    expect((await one).id).toBe(5);
+
+    const profile: ProfileInput = {
+      firstName: 'Nour',
+      lastName: 'Samy',
+      birthDate: '2000-01-01',
+      gender: 'female',
+      city: 'Cairo',
+    };
+    const updated = firstValueFrom(TestBed.inject(UserApi).update(5, profile));
+    const call = http.expectOne({ method: 'PUT', url: `${API}/users/5` });
+    expect(call.request.body).toEqual(profile);
+    call.flush({ id: 5, ...profile });
+    expect((await updated).firstName).toBe('Nour');
   });
 
   it('should remove a user', () => {

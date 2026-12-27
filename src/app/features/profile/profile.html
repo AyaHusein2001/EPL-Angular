@@ -1,0 +1,160 @@
+<div class="mx-auto max-w-2xl">
+  <h1 #heading tabindex="-1" class="mb-6 text-3xl font-bold">Profile</h1>
+
+  @if (request.isLoading()) {
+    <div role="status" class="flex items-center gap-3">
+      <mat-progress-spinner mode="indeterminate" diameter="24" aria-hidden="true" />
+      Loading your profile…
+    </div>
+  } @else if (request.error()) {
+    <div role="alert" class="rounded-lg bg-error-container p-4 text-on-error-container">
+      Your profile could not be loaded.
+    </div>
+    <button matButton="outlined" type="button" class="mt-4" (click)="retry()">Try again</button>
+  } @else if (request.hasValue()) {
+    <form
+      class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2"
+      [formGroup]="form"
+      (ngSubmit)="save(request.value().id)"
+    >
+      <div role="alert" class="sm:col-span-2">
+        @if (error()) {
+          <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">
+            {{ error() }}
+          </p>
+        }
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Username</mat-label>
+        <input matInput readonly autocomplete="username" [value]="request.value().username" />
+        <mat-hint>Cannot be changed.</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput readonly type="email" [value]="request.value().email" />
+        <mat-hint>Cannot be changed.</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>First name</mat-label>
+        <input matInput formControlName="firstName" autocomplete="given-name" />
+        <mat-error>Enter your first name.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Last name</mat-label>
+        <input matInput formControlName="lastName" autocomplete="family-name" />
+        <mat-error>Enter your last name.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Birth date</mat-label>
+        <input matInput type="date" formControlName="birthDate" autocomplete="bday" />
+        <mat-error>
+          @if (form.controls.birthDate.hasError('required')) {
+            Enter your full birth date.
+          } @else {
+            Enter a birth date in the past.
+          }
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Gender</mat-label>
+        <mat-select formControlName="gender">
+          <mat-option value="female">Female</mat-option>
+          <mat-option value="male">Male</mat-option>
+        </mat-select>
+        <mat-error>Choose your gender.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>City</mat-label>
+        <mat-select formControlName="city">
+          @for (governorate of governorates; track governorate) {
+            <mat-option [value]="governorate">{{ governorate }}</mat-option>
+          }
+        </mat-select>
+        <mat-error>Choose your city.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Address (optional)</mat-label>
+        <input matInput formControlName="address" autocomplete="street-address" />
+      </mat-form-field>
+
+      <!-- One button that stays in place, so it keeps the keyboard focus. -->
+      <button
+        matButton="outlined"
+        type="button"
+        class="mb-4 justify-self-start sm:col-span-2"
+        [attr.aria-expanded]="changingPassword()"
+        (click)="showPasswordFields(!changingPassword())"
+      >
+        {{ changingPassword() ? 'Keep current password' : 'Change password' }}
+      </button>
+
+      @if (changingPassword()) {
+        <mat-form-field appearance="outline" class="sm:col-span-2">
+          <mat-label>Current password</mat-label>
+          <input
+            matInput
+            type="password"
+            formControlName="currentPassword"
+            autocomplete="current-password"
+          />
+          <mat-error>
+            @if (form.controls.currentPassword.hasError('wrong')) {
+              This is not your current password.
+            } @else {
+              Enter your current password.
+            }
+          </mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>New password</mat-label>
+          <input
+            matInput
+            type="password"
+            formControlName="newPassword"
+            autocomplete="new-password"
+          />
+          <mat-hint>8 or more characters, with a small letter, a capital and a number.</mat-hint>
+          <mat-error>
+            Use 8 or more characters, with a small letter, a capital and a number.
+          </mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Confirm new password</mat-label>
+          <input
+            matInput
+            type="password"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+          />
+          <mat-error>
+            @if (form.controls.confirmPassword.hasError('required')) {
+              Enter the new password again.
+            } @else {
+              The passwords do not match.
+            }
+          </mat-error>
+        </mat-form-field>
+      }
+
+      <button
+        matButton="filled"
+        type="submit"
+        class="sm:col-span-2"
+        [disabled]="pending()"
+        disabledInteractive
+      >
+        {{ pending() ? 'Saving…' : 'Save changes' }}
+      </button>
+    </form>
+  }
+</div>

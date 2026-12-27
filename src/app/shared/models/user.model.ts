@@ -23,6 +23,18 @@ export interface User {
   status: UserStatus;
 }
 
+/** The details a person can change after registering. */
+export type PersonalData = Pick<
+  User,
+  'firstName' | 'lastName' | 'birthDate' | 'gender' | 'city' | 'address'
+>;
+
+/** What a person sends to change their profile. A new password needs the current one. */
+export interface ProfileInput extends PersonalData {
+  currentPassword?: string;
+  newPassword?: string;
+}
+
 /** What a person sends to register. */
 export interface Registration extends Omit<User, 'id' | 'role' | 'status'> {
   password: string;

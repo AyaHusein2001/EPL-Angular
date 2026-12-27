@@ -2,9 +2,9 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '@core/config/api-url';
-import { User } from '@shared/models/user.model';
+import { ProfileInput, User } from '@shared/models/user.model';
 
-/** User accounts, for administrators. The API refuses everyone else. */
+/** User accounts. Administrators manage all of them; everyone reads and updates their own. */
 @Service()
 export class UserApi {
   private readonly http = inject(HttpClient);
@@ -12,6 +12,15 @@ export class UserApi {
 
   list(): Observable<User[]> {
     return this.http.get<User[]>(this.url);
+  }
+
+  get(id: number): Observable<User> {
+    return this.http.get<User>(`${this.url}/${id}`);
+  }
+
+  /** Saves the user's own personal data. Without `newPassword`, the password stays the same. */
+  update(id: number, profile: ProfileInput): Observable<User> {
+    return this.http.put<User>(`${this.url}/${id}`, profile);
   }
 
   /** Lets a pending user log in with the role they asked for. */

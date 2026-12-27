@@ -1,4 +1,11 @@
 import { Routes } from '@angular/router';
-import { ComingSoon } from '@shared/ui/coming-soon';
+import { unsavedChangesGuard } from '@core/guards/unsaved-changes';
 
-export const PROFILE_ROUTES: Routes = [{ path: '', title: 'Profile', component: ComingSoon }];
+export const PROFILE_ROUTES: Routes = [
+  {
+    path: '',
+    title: 'Profile',
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () => import('./profile').then((m) => m.Profile),
+  },
+];

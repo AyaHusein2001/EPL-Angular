@@ -1,7 +1,12 @@
 import { compareSync, hashSync } from 'bcryptjs';
 import type { Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import type { RegistrationRole, Role, User } from '../src/app/shared/models/user.model.ts';
+import type {
+  PersonalData,
+  RegistrationRole,
+  Role,
+  User,
+} from '../src/app/shared/models/user.model.ts';
 import {
   GOVERNORATES,
   isEmail,
@@ -117,12 +122,7 @@ export function register(users: UserStore): RequestHandler {
     const user: StoredUser = {
       id: users.nextId(),
       username: text('username'),
-      firstName: text('firstName'),
-      lastName: text('lastName'),
-      birthDate: text('birthDate'),
-      gender: body['gender'] as User['gender'],
-      city: text('city'),
-      ...(body['address'] ? { address: text('address') } : {}),
+      ...personalData(body),
       email: text('email'),
       role: body['role'] as RegistrationRole,
       status: 'pending',
@@ -151,25 +151,50 @@ export function approveUser(users: UserStore): RequestHandler {
 }
 
 function registrationProblem(body: Record<string, unknown>): string | undefined {
-  const required = ['username', 'password', 'firstName', 'lastName', 'birthDate', 'city', 'email'];
-  const missing = required.find((field) => {
-    const value = body[field];
-    return typeof value !== 'string' || !value.trim();
-  });
-  if (missing) return `${missing} is required.`;
+  const problem = missingText(body, ['username', 'password', 'email']) ?? personalDataProblem(body);
+  if (problem) return problem;
+  if (!isEmail(String(body['email']))) return 'email must look like name@example.com.';
+  if (!isStrongPassword(String(body['password']))) return `password ${PASSWORD_RULE}`;
+  if (!REGISTRATION_ROLES.includes(body['role'])) return 'role must be fan or manager.';
+  return undefined;
+}
+
+export const PASSWORD_RULE =
+  'needs 8 or more characters, with a small letter, a capital and a number.';
+
+/** Checks the details that people can also change later, in their profile. */
+export function personalDataProblem(body: Record<string, unknown>): string | undefined {
+  const missing = missingText(body, ['firstName', 'lastName', 'birthDate', 'city']);
+  if (missing) return missing;
   if (body['address'] != null && typeof body['address'] !== 'string') {
     return 'address must be text.';
   }
   const text = (field: string) => String(body[field]).trim();
-  if (!isEmail(text('email'))) return 'email must look like name@example.com.';
-  if (!isStrongPassword(String(body['password']))) {
-    return 'password needs 8 or more characters, with a small letter, a capital and a number.';
-  }
   if (!isPastBirthDate(text('birthDate'))) return 'birthDate must be a date in the past.';
   if (!GOVERNORATES.includes(text('city'))) return 'city must be an Egyptian governorate.';
   if (!GENDERS.includes(body['gender'])) return 'gender must be male or female.';
-  if (!REGISTRATION_ROLES.includes(body['role'])) return 'role must be fan or manager.';
   return undefined;
+}
+
+/** The checked details, copied one by one so that nothing else in the body is ever saved. */
+export function personalData(body: Record<string, unknown>): PersonalData {
+  const text = (field: string) => String(body[field] ?? '').trim();
+  return {
+    firstName: text('firstName'),
+    lastName: text('lastName'),
+    birthDate: text('birthDate'),
+    gender: body['gender'] as User['gender'],
+    city: text('city'),
+    ...(text('address') ? { address: text('address') } : {}),
+  };
+}
+
+function missingText(body: Record<string, unknown>, fields: string[]): string | undefined {
+  const missing = fields.find((field) => {
+    const value = body[field];
+    return typeof value !== 'string' || !value.trim();
+  });
+  return missing && `${missing} is required.`;
 }
 
 /** Usernames ignore case, so "Fan1" cannot pose as "fan1". */
