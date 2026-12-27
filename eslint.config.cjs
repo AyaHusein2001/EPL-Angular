@@ -14,7 +14,8 @@ const FEATURES = {
   message: 'Features are private. Move shared code to shared/ or core/.',
 };
 const CORE = {
-  regex: '^@core/|/core/',
+  // Our folder only, by alias or relative path, not packages such as @angular/core/testing.
+  regex: '^@core/|^\\.{1,2}/(.*/)?core/',
   message: 'shared/ must not depend on core/.',
 };
 

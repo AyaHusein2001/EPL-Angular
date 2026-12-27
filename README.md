@@ -55,6 +55,7 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - Turn a date and time typed by the user into ISO 8601 with `cairoToIso` from `shared/models/cairo-time.ts`. It is always read as Cairo time.
 - Read the signed-in user from the signals on `Auth` in `@core/auth/auth`. Nothing else should read or write the stored session.
 - Protect routes with `authGuard` (any signed-in user), `guestGuard` or `roleGuard`, which reads `data.roles`. Guards only shape the UI; the API enforces access.
+- Show the seats of a VIP lounge with `SeatMap` from `@shared/ui/seat-map`, with `viewOnly` or `[(selected)]`. Seats are labels such as `B12`; build them with `seatLabel` from `shared/models/seat.ts`.
 - To ask before leaving a page with unsaved changes, add `unsavedChangesGuard` from `@core/guards/unsaved-changes` to the route's `canDeactivate`. For any other question, open `ConfirmDialog` from `@shared/ui/confirm-dialog`.
 - HTTP interceptors add the token and show a message for 401, 403, connection and server errors. Features handle only what is specific to them, such as 400, 404 and 409.
 - File names follow the current Angular style guide: `match-list.ts`, not `match-list.component.ts`.

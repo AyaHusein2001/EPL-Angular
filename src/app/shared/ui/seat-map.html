@@ -1,0 +1,87 @@
+<!-- The states differ by symbol and border as well as by colour. -->
+<ng-template #box let-status let-number="number">
+  <span
+    class="grid size-8 place-items-center rounded-md border text-sm"
+    [class]="boxClasses[status]"
+  >
+    @if (status === 'vacant') {
+      {{ number }}
+    } @else {
+      <svg
+        class="size-5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        aria-hidden="true"
+      >
+        <path [attr.d]="status === 'reserved' ? 'M6 6l12 12M18 6L6 18' : 'M5 13l4 4L19 7'" />
+      </svg>
+    }
+  </span>
+</ng-template>
+
+<ul class="flex flex-wrap gap-x-6 gap-y-2" aria-label="Legend">
+  @for (status of legend(); track status) {
+    <li class="flex items-center gap-2">
+      <span aria-hidden="true">
+        <ng-container *ngTemplateOutlet="box; context: { $implicit: status, number: '1' }" />
+      </span>
+      <span class="first-letter:uppercase">{{ status }}</span>
+    </li>
+  }
+</ul>
+
+<!-- Padding keeps the focus outline from being cut off. The row letters stick over it (-left-1). -->
+<div class="mt-4 overflow-x-auto p-1">
+  <div
+    role="grid"
+    aria-label="Seats"
+    class="flex w-max flex-col gap-1"
+    [attr.aria-multiselectable]="viewOnly() ? null : true"
+    [attr.aria-readonly]="viewOnly() ? true : null"
+  >
+    <div role="row" class="flex gap-1">
+      <span role="columnheader" class="sticky -left-1 z-10 -ms-1 w-9 shrink-0 bg-surface">
+        <span class="sr-only">Row</span>
+      </span>
+      @for (number of seatNumbers(); track number) {
+        <span
+          role="columnheader"
+          class="grid size-8 shrink-0 place-items-center text-sm text-on-surface-variant"
+          >{{ number }}</span
+        >
+      }
+    </div>
+
+    @for (row of lounge(); track row.letter; let rowIndex = $index) {
+      <div role="row" class="flex gap-1">
+        <span
+          role="rowheader"
+          class="sticky -left-1 z-10 -ms-1 grid h-8 w-9 shrink-0 place-items-center bg-surface font-medium text-on-surface"
+          >{{ row.letter }}</span
+        >
+        @for (seat of row.seats; track seat.label; let seatIndex = $index) {
+          <!-- The scroll margin keeps a focused seat clear of the row letters. -->
+          <div
+            role="gridcell"
+            class="shrink-0 scroll-ms-12 rounded-md outline-offset-1 outline-on-surface select-none focus-visible:outline-3"
+            [class.cursor-pointer]="!viewOnly() && seat.status !== 'reserved'"
+            [attr.data-row]="rowIndex"
+            [attr.data-seat]="seatIndex"
+            [attr.tabindex]="seat.label === currentLabel() ? 0 : -1"
+            [attr.aria-label]="'Row ' + row.letter + ', seat ' + seat.number + ', ' + seat.status"
+            [attr.aria-selected]="
+              viewOnly() || seat.status === 'reserved' ? null : seat.status === 'selected'
+            "
+            [attr.aria-disabled]="!viewOnly() && seat.status === 'reserved' ? true : null"
+          >
+            <ng-container
+              *ngTemplateOutlet="box; context: { $implicit: seat.status, number: seat.number }"
+            />
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>
