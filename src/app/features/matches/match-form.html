@@ -1,0 +1,101 @@
+<form
+  class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2"
+  [formGroup]="form"
+  (ngSubmit)="submit()"
+>
+  <div role="alert" class="sm:col-span-2">
+    @if (error()) {
+      <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">{{ error() }}</p>
+    }
+  </div>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Home team</mat-label>
+    <mat-select formControlName="homeTeamId" required>
+      @for (team of teams(); track team.id) {
+        <mat-option [value]="team.id">{{ team.name }}</mat-option>
+      }
+    </mat-select>
+    <mat-error>Choose the home team.</mat-error>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Away team</mat-label>
+    <mat-select formControlName="awayTeamId" required>
+      @for (team of teams(); track team.id) {
+        <mat-option [value]="team.id">{{ team.name }}</mat-option>
+      }
+    </mat-select>
+    <mat-error>
+      @if (form.controls.awayTeamId.hasError('duplicate')) {
+        Choose a different team from the home team.
+      } @else {
+        Choose the away team.
+      }
+    </mat-error>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Stadium</mat-label>
+    <mat-select formControlName="stadiumId" required>
+      @for (stadium of stadiums(); track stadium.id) {
+        <mat-option [value]="stadium.id">{{ stadium.name }}, {{ stadium.city }}</mat-option>
+      }
+    </mat-select>
+    <mat-error>Choose the stadium.</mat-error>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Date and time</mat-label>
+    <input matInput type="datetime-local" formControlName="kickoff" required />
+    <mat-hint>In Cairo time.</mat-hint>
+    <mat-error>
+      @if (form.controls.kickoff.hasError('required')) {
+        Enter the full date and time.
+      } @else {
+        Enter a date and time in the future, in Cairo time.
+      }
+    </mat-error>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="sm:col-span-2">
+    <mat-label>Main referee</mat-label>
+    <input matInput formControlName="mainReferee" autocomplete="off" required />
+    <mat-error>Enter the main referee.</mat-error>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>First linesman</mat-label>
+    <input matInput formControlName="linesman1" autocomplete="off" required />
+    <mat-error>
+      @if (form.controls.linesman1.hasError('duplicate')) {
+        This person is already the main referee.
+      } @else {
+        Enter the first linesman.
+      }
+    </mat-error>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Second linesman</mat-label>
+    <input matInput formControlName="linesman2" autocomplete="off" required />
+    <mat-error>
+      @if (form.controls.linesman2.hasError('duplicate')) {
+        This person already has another role in the match.
+      } @else {
+        Enter the second linesman.
+      }
+    </mat-error>
+  </mat-form-field>
+
+  <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
+  <button
+    matButton="filled"
+    type="submit"
+    class="sm:col-span-2"
+    [disabled]="pending()"
+    disabledInteractive
+  >
+    {{ pending() ? 'Saving…' : submitLabel() }}
+  </button>
+</form>

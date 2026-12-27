@@ -14,7 +14,7 @@ export const MATCHES_ROUTES: Routes = [
     title: 'Add match',
     canActivate: [roleGuard],
     data: { roles: ['manager'] satisfies Role[] },
-    component: ComingSoon,
+    loadComponent: () => import('./new-match').then((m) => m.NewMatch),
   },
   {
     path: ':id',

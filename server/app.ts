@@ -3,6 +3,8 @@ import jsonServer from 'json-server';
 import type { UserStore } from './auth.ts';
 import { allow, authenticate, currentUser, forbid, login, register, toPublicUser } from './auth.ts';
 import type { Database } from './db.model.ts';
+import type { MatchStore } from './matches.ts';
+import { createMatch } from './matches.ts';
 
 interface AppOptions {
   /** Path of the JSON file, or the data itself to keep it in memory. */
@@ -25,6 +27,13 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
       crud.db.write();
     },
   };
+  const matches: MatchStore = {
+    all: db,
+    add: (match) => {
+      db().matches.push(match);
+      crud.db.write();
+    },
+  };
   const signedIn = authenticate(users, jwtSecret);
 
   const app = jsonServer.create();
@@ -40,7 +49,8 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
   }
 
   // Managers maintain matches and stadiums.
-  app.post(['/matches', '/stadiums'], signedIn, allow('manager'), crud);
+  app.post('/matches', signedIn, allow('manager'), createMatch(matches));
+  app.post('/stadiums', signedIn, allow('manager'), crud);
   app.put('/matches/:id', signedIn, allow('manager'), crud);
   app.patch('/matches/:id', signedIn, allow('manager'), crud);
 

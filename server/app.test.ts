@@ -20,6 +20,16 @@ const NEW_USER = {
   role: 'fan',
 };
 
+/** Kick-off is a week away, so the match stays valid whenever the tests run. */
+const NEW_MATCH = {
+  homeTeamId: 3,
+  awayTeamId: 1,
+  stadiumId: 2,
+  kickoff: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+  mainReferee: 'Karim Mansour',
+  linesmen: ['Tarek Adel', 'Hany Fouad'],
+};
+
 let data: Database;
 let server: Server;
 let base: string;
@@ -165,6 +175,54 @@ describe('API', () => {
     });
   });
 
+  describe('create match', () => {
+    let token: string;
+    beforeEach(async () => {
+      token = await tokenFor('manager');
+    });
+
+    it('saves the match with its own id and only the known fields', async () => {
+      const body = { ...NEW_MATCH, id: 1, note: 'x', mainReferee: ' Karim Mansour ' };
+      const created = await call('POST', '/matches', { token, body });
+      assert.equal(created.status, 201);
+      assert.deepEqual(created.body, { id: 13, ...NEW_MATCH });
+      assert.deepEqual((await call('GET', '/matches/13')).body, { id: 13, ...NEW_MATCH });
+    });
+
+    it('returns 400 for missing or invalid details, and saves nothing', async () => {
+      for (const wrong of [
+        ...Object.keys(NEW_MATCH).map((field) => ({ [field]: undefined })),
+        { homeTeamId: 99 },
+        { homeTeamId: '3' },
+        { awayTeamId: 99 },
+        { awayTeamId: NEW_MATCH.homeTeamId },
+        { stadiumId: 99 },
+        { kickoff: new Date(Date.now() - 1000).toISOString() },
+        { kickoff: 'soon' },
+        { kickoff: '2999-01-01' },
+        { kickoff: '2999-01-01T20:00' },
+        { kickoff: '2999-02-30T20:00:00Z' },
+        { kickoff: 32503680000000 },
+        { mainReferee: ' ' },
+        { mainReferee: 'tarek  ADEL ' },
+        { linesmen: ['Tarek Adel'] },
+        { linesmen: ['Tarek Adel', 'Hany Fouad', 'Wael Samir'] },
+        { linesmen: ['Tarek Adel', ''] },
+        { linesmen: ['Tarek Adel', 'tarek adel'] },
+        { linesmen: 'ab' },
+      ]) {
+        const { status, body } = await call('POST', '/matches', {
+          token,
+          body: { ...NEW_MATCH, ...wrong },
+        });
+        assert.equal(status, 400, JSON.stringify(wrong));
+        assert.equal(typeof body.message, 'string');
+      }
+      assert.equal((await call('POST', '/matches', { token })).status, 400);
+      assert.equal(data.matches.length, 12);
+    });
+  });
+
   describe('access', () => {
     let tokens: Record<'admin' | 'manager' | 'fan1', string>;
     beforeEach(async () => {
@@ -182,15 +240,14 @@ describe('API', () => {
     });
 
     it('lets only managers write matches and stadiums', async () => {
-      const writes: [string, string][] = [
-        ['POST', '/matches'],
-        ['PATCH', '/matches/1'],
-        ['PUT', '/matches/1'],
-        ['POST', '/stadiums'],
+      const writes: [string, string, object][] = [
+        ['POST', '/matches', NEW_MATCH],
+        ['PATCH', '/matches/1', { note: 'x' }],
+        ['PUT', '/matches/1', { note: 'x' }],
+        ['POST', '/stadiums', { note: 'x' }],
       ];
-      for (const [method, path] of writes) {
-        const status = async (token?: string) =>
-          (await call(method, path, { token, body: { note: 'x' } })).status;
+      for (const [method, path, body] of writes) {
+        const status = async (token?: string) => (await call(method, path, { token, body })).status;
         assert.equal(await status(), 401, path);
         assert.equal(await status(tokens.fan1), 403, path);
         assert.equal(await status(tokens.admin), 403, path);
