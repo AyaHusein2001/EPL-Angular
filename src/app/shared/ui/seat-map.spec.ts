@@ -40,7 +40,9 @@ describe('SeatMap', () => {
   const seat = (name: string) =>
     seats().find((cell) => cell.getAttribute('aria-label')!.startsWith(`${name},`))!;
   async function click(name: string): Promise<void> {
-    seat(name).querySelector('span')!.click();
+    seat(name)
+      .querySelector('svg')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await fixture.whenStable();
   }
   /** Presses a key on the focused element. Returns true if the browser would also react to it. */
@@ -114,17 +116,22 @@ describe('SeatMap', () => {
     expect(seat('Row B, seat 1').getAttribute('aria-label')).toContain('reserved');
   });
 
-  it('should tell the states apart by symbol, border and colour', async () => {
+  it('should tell the states apart by colour and shape', async () => {
     await click('Row B, seat 1');
-    const symbol = (name: string) =>
-      seat(name).querySelector('path')?.getAttribute('d') ?? seat(name).textContent!.trim();
-    const symbols = ['Row A, seat 1', 'Row A, seat 2', 'Row B, seat 1'].map(symbol);
-    expect(symbols[0]).toBe('1');
-    expect(new Set(symbols).size).toBe(3);
-    const box = (name: string) => seat(name).querySelector('span')!.classList;
-    expect(box('Row A, seat 1')).toContain('bg-surface');
-    expect(box('Row A, seat 2')).toContain('border-dashed');
-    expect(box('Row B, seat 1')).toContain('bg-primary');
+    const icon = (name: string) => seat(name).querySelector('svg')!;
+    const ticked = (name: string) => icon(name).querySelectorAll('path').length === 3;
+    expect([...icon('Row A, seat 1').classList]).toEqual(
+      expect.arrayContaining(['text-primary', 'fill-current']),
+    );
+    expect([...icon('Row A, seat 2').classList]).toEqual(
+      expect.arrayContaining(['text-outline', 'fill-none']),
+    );
+    expect(icon('Row B, seat 1').classList).toContain('text-tertiary');
+    expect(['Row A, seat 1', 'Row A, seat 2', 'Row B, seat 1'].map(ticked)).toEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 
   it('should explain the states in a legend', async () => {

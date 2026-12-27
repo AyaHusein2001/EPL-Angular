@@ -11,24 +11,24 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute } from '@angular/router';
 import { filter, finalize, switchMap, tap } from 'rxjs';
 import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
 import { Role, User, UserStatus } from '@shared/models/user.model';
 import { ConfirmDialog, ConfirmDialogData } from '@shared/ui/confirm-dialog';
 
+/** All users, or only those waiting for approval when the route has `pendingOnly` in its data. */
 @Component({
   selector: 'app-users',
   imports: [
     MatButton,
-    MatCardModule,
     MatFormFieldModule,
     MatInput,
     MatProgressSpinner,
@@ -45,11 +45,15 @@ export class Users {
   private readonly destroyRef = inject(DestroyRef);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
+  protected readonly pendingOnly: boolean =
+    inject(ActivatedRoute).snapshot.data['pendingOnly'] ?? false;
+
   protected readonly request = rxResource({ stream: () => this.userApi.list() });
-  private readonly all = computed(() => (this.request.hasValue() ? this.request.value() : []));
-  protected readonly pending = computed(() =>
-    this.all().filter(({ status }) => status === 'pending'),
-  );
+  /** The users of this page, before the filters. */
+  protected readonly users = computed(() => {
+    const all = this.request.hasValue() ? this.request.value() : [];
+    return this.pendingOnly ? all.filter(({ status }) => status === 'pending') : all;
+  });
   protected readonly ownId = computed(() => this.auth.user()?.id);
 
   protected readonly roles: readonly Role[] = ['fan', 'manager', 'administrator'];
@@ -61,7 +65,7 @@ export class Users {
   protected readonly isFiltered = computed(() => !!(this.search() || this.role() || this.status()));
   protected readonly found = computed(() => {
     const [text, role, status] = [this.search().trim().toLowerCase(), this.role(), this.status()];
-    return this.all().filter(
+    return this.users().filter(
       (user) =>
         (!role || user.role === role) &&
         (!status || user.status === status) &&
@@ -111,8 +115,8 @@ export class Users {
       });
   }
 
-  /** Asks first. The row disappears afterwards, so `focusAfter` is a heading that stays. */
-  protected remove(user: User, focusAfter: HTMLElement): void {
+  /** Asks first. */
+  protected remove(user: User): void {
     if (this.isBusy()) return;
     this.error.set('');
     const { id, firstName, lastName, username, role, status } = user;
@@ -140,7 +144,7 @@ export class Users {
       .subscribe({
         next: () => {
           this.request.update((users) => users?.filter((other) => other.id !== id));
-          focusAfter.focus();
+          this.focusHeading();
           this.snackBar.open(`The account of ${firstName} ${lastName} was removed.`, 'Close', {
             duration: 8000,
           });

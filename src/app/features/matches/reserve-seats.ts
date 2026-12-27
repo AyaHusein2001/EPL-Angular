@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
+import { MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -15,10 +16,10 @@ import { CairoDate } from '@shared/pipes/cairo-date';
 import { SeatMap } from '@shared/ui/seat-map';
 import { inLoungeOrder, seatsFromUrl, seatsToUrl } from './seats-in-url';
 
-/** Lets a fan choose seats. Nothing is reserved until the payment page. */
+/** Lets a fan choose seats, in a dialog. Nothing is reserved until the payment page. */
 @Component({
   selector: 'app-reserve-seats',
-  imports: [CairoDate, MatButton, MatProgressSpinner, RouterLink, SeatMap],
+  imports: [CairoDate, MatButton, MatDialogModule, MatProgressSpinner, RouterLink, SeatMap],
   templateUrl: './reserve-seats.html',
 })
 export class ReserveSeats {
@@ -81,6 +82,7 @@ export class ReserveSeats {
   private readonly watchedId = computed(() =>
     this.started() || this.clashes().length ? undefined : this.match()?.id,
   );
+  protected readonly choosing = computed(() => this.watchedId() !== undefined);
   /** True while updates fail. The map stays, but may be out of date. */
   protected readonly outdated = signal(false);
 
@@ -128,7 +130,7 @@ export class ReserveSeats {
   protected async continueToPayment(): Promise<void> {
     const matchUrl = ['/matches', this.id()];
     const queryParams = seatsToUrl(this.selectedInOrder());
-    // First into this page's own URL, so "back" returns to the same selection.
+    // First into the dialog's own URL, so "back" returns to the same selection.
     await this.router.navigate([...matchUrl, 'reserve'], { queryParams, replaceUrl: true });
     await this.router.navigate([...matchUrl, 'payment'], { queryParams });
   }

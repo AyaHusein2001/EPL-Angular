@@ -2,9 +2,18 @@ import { ValidatorFn } from '@angular/forms';
 import { cairoToIso } from '@shared/models/cairo-time';
 import { isFutureKickoff, isSameName } from './match-rules';
 
-/** For a `datetime-local` field that holds Cairo time. Empty values pass, as in the others here. */
-export const futureCairoTime: ValidatorFn = ({ value }) =>
-  !value || isFutureKickoff(cairoToIso(value)) ? null : { past: true };
+/**
+ * For a time (`HH:mm`) in Cairo, on the date in another control of the group. Recheck it when that
+ * one changes. Empty values pass, as in the others here.
+ */
+export function futureCairoTimeOn(dateName: string): ValidatorFn {
+  return ({ value, parent }) => {
+    const date = parent?.get(dateName)?.value;
+    return !value || !date || isFutureKickoff(cairoToIso(`${date}T${value}`))
+      ? null
+      : { past: true };
+  };
+}
 
 /** Refuses the choice made in another control of the group. Recheck it when that one changes. */
 export function differentChoice(otherName: string): ValidatorFn {

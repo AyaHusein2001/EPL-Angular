@@ -6,13 +6,14 @@ import { RouterLink } from '@angular/router';
 import { MatchApi } from '@core/api/match-api';
 import { Auth } from '@core/auth/auth';
 import { matchesIn } from '@shared/models/match-schedule';
-import { MatchCard } from '@shared/ui/match-card';
+import { MatchRow } from '@shared/ui/match-row';
+import { Icon } from '@shared/ui/icon';
 
 const MATCHES_SHOWN = 6;
 
 @Component({
   selector: 'app-home',
-  imports: [MatButton, MatchCard, MatProgressSpinner, RouterLink],
+  imports: [Icon, MatButton, MatchRow, MatProgressSpinner, RouterLink],
   templateUrl: './home.html',
 })
 export class Home {

@@ -9,10 +9,20 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { Auth } from '@core/auth/auth';
 import { entryUrl } from '@core/auth/entry-url';
+import { Icon } from '@shared/ui/icon';
+import { AuthFrame } from './auth-frame';
 
 @Component({
   selector: 'app-login',
-  imports: [MatButton, MatFormFieldModule, MatInput, ReactiveFormsModule, RouterLink],
+  imports: [
+    Icon,
+    AuthFrame,
+    MatButton,
+    MatFormFieldModule,
+    MatInput,
+    ReactiveFormsModule,
+    RouterLink,
+  ],
   templateUrl: './login.html',
 })
 export class Login {

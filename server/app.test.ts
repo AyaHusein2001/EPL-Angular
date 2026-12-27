@@ -707,6 +707,72 @@ describe('API', () => {
     });
   });
 
+  describe('profile photo', () => {
+    const PNG = 'data:image/png;base64,iVBORw0KGgoAAAA=';
+    const save = (token: string | undefined, photo: unknown, id = 3) =>
+      call('PUT', `/users/${id}/photo`, { token, body: { photo, role: 'administrator' } });
+    const remove = (token: string | undefined, id = 3) =>
+      call('DELETE', `/users/${id}/photo`, { token });
+    let fan: string;
+    beforeEach(async () => {
+      fan = await tokenFor('fan1');
+    });
+
+    it('is saved, sent at login, kept when the profile changes, and removed', async () => {
+      const before = structuredClone(data.users[2]);
+      const saved = await save(fan, PNG);
+      assert.equal(saved.status, 200);
+      assert.ok(!saved.text.includes('passwordHash'));
+      assert.deepEqual(data.users[2], { ...before, photo: PNG });
+
+      const login = await call('POST', '/auth/login', {
+        body: { username: 'fan1', password: DEMO_PASSWORD },
+      });
+      assert.equal(login.body.user.photo, PNG);
+
+      const { passwordHash: _, ...details } = before;
+      const edited = await call('PUT', '/users/3', {
+        token: fan,
+        body: { ...details, photo: 'x' },
+      });
+      assert.equal(edited.body.photo, PNG);
+
+      const removed = await remove(fan);
+      assert.equal(removed.status, 200);
+      assert.ok(!('photo' in removed.body));
+      assert.deepEqual(data.users[2], before);
+    });
+
+    it('must be a small picture', async () => {
+      for (const wrong of [
+        undefined,
+        5,
+        'https://example.com/me.png',
+        'data:image/svg+xml;base64,PHN2Zz4=',
+        'data:text/html;base64,iVBORw0KGgo=',
+        'data:image/png;base64,PHN2Zz4=',
+        `${PNG}" onerror="x`,
+        `data:image/png;base64,iVBORw0KGgo${'A'.repeat(80_000)}`,
+      ]) {
+        assert.equal((await save(fan, wrong)).status, 400, String(wrong).slice(0, 50));
+      }
+      assert.ok(!('photo' in data.users[2]));
+    });
+
+    it('is changed only by its owner', async () => {
+      await save(fan, PNG);
+      for (const [token, status] of [
+        [undefined, 401],
+        [await tokenFor('fan2'), 403],
+        [await tokenFor('admin'), 403],
+      ] as const) {
+        assert.equal((await save(token, `${PNG}`)).status, status);
+        assert.equal((await remove(token)).status, status);
+      }
+      assert.equal(data.users[2].photo, PNG);
+    });
+  });
+
   describe('access', () => {
     let tokens: Record<'admin' | 'manager' | 'fan1', string>;
     beforeEach(async () => {
@@ -719,7 +785,10 @@ describe('API', () => {
 
     it('lets anyone read matches, teams and stadiums', async () => {
       for (const path of ['/matches', '/matches/1', '/teams', '/stadiums', '/stadiums/1']) {
-        assert.equal((await call('GET', path)).status, 200, path);
+        // A folder in `public` with the same name would answer instead, with a redirect.
+        const response = await fetch(base + path, { redirect: 'manual' });
+        assert.equal(response.status, 200, path);
+        assert.match(response.headers.get('content-type')!, /json/, path);
       }
     });
 

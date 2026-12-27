@@ -89,6 +89,8 @@ describe('ReserveSeats', () => {
   }
   const button = (text: string) =>
     TestbedHarnessEnvironment.loader(harness.fixture).getHarness(MatButtonHarness.with({ text }));
+  const buttons = () =>
+    [...page.querySelectorAll('button')].map((each) => each.textContent!.trim());
   const count = () => page.querySelector('[aria-live]')!.textContent!.trim();
   const summary = () =>
     [...page.querySelectorAll('[aria-label="Selected seats"] li')].map((item) =>
@@ -305,7 +307,7 @@ describe('ReserveSeats', () => {
       expect(items[0]).toMatch(/Ticket EPL-TICKET-8, seats\s+B7, B8/);
       expect(items[1]).toContain('EPL-TICKET-9');
       expect(map()).toBeNull();
-      expect(page.querySelector('button')).toBeNull();
+      expect(buttons()).toEqual(['Close']);
       expect(page.querySelector('a[href="/reservations"]')).toBeTruthy();
     });
 
@@ -322,7 +324,7 @@ describe('ReserveSeats', () => {
     await open();
     expect(page.textContent).toContain('This match has started');
     expect(map()).toBeNull();
-    expect(page.querySelector('button')).toBeNull();
+    expect(buttons()).toEqual(['Close']);
   });
 
   it('should show a not-found message for an unknown match', async () => {

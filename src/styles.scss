@@ -4,6 +4,8 @@
 // The league theme: the single source of colours and type for Material and Tailwind.
 html {
   color-scheme: light;
+  // Keeps what the keyboard focuses clear of the header and footer, which stay on screen.
+  scroll-padding-block: 5rem 4rem;
 
   @include mat.theme(
     (
@@ -18,10 +20,69 @@ html {
       density: 0,
     )
   );
+
+  // White cards stand out from the dark glass panel that holds each page.
+  @include mat.card-overrides(
+    (
+      outlined-container-color: var(--mat-sys-surface-container-lowest),
+      elevated-container-color: var(--mat-sys-surface-container-lowest),
+    )
+  );
+}
+
+// Cards keep the light scheme inside the dark panel, because club crests need a white background.
+.mat-mdc-card {
+  color-scheme: light;
+  color: var(--mat-sys-on-surface);
+}
+
+// Slim rounded scrollbars without arrows, everywhere. The outline colour shows on light and dark.
+::-webkit-scrollbar {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  // The transparent border is the space around the thumb.
+  border: 0.1875rem solid transparent;
+  border-radius: 1rem;
+  background: var(--mat-sys-outline) content-box;
+
+  &:hover,
+  &:active {
+    background-color: var(--mat-sys-primary);
+  }
+}
+
+// Firefox. Chrome would ignore the rules above if it saw these.
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--mat-sys-outline) transparent;
+  }
 }
 
 body {
-  background: var(--mat-sys-surface);
+  background: var(--mat-sys-inverse-surface);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-large);
+}
+
+// The stadium behind every page. A fixed layer, because phones handle fixed backgrounds badly.
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--mat-sys-scrim) 35%, transparent),
+      color-mix(in srgb, var(--mat-sys-scrim) 65%, transparent)
+    ),
+    url('/images/stadium-night.webp') center / cover;
 }

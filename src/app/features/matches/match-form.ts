@@ -1,11 +1,13 @@
 import { Component, ElementRef, inject, input, OnInit, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { merge } from 'rxjs';
+import { IsoDateAdapter, provideIsoDates } from '@shared/dates/iso-dates';
 import { cairoToIso, isoToCairo } from '@shared/models/cairo-time';
 import { Match, MatchInput } from '@shared/models/match.model';
 import { Stadium } from '@shared/models/stadium.model';
@@ -14,16 +16,29 @@ import { notBlank } from '@shared/validators/account-validators';
 import {
   differentChoice,
   differentName,
-  futureCairoTime,
+  futureCairoTimeOn,
 } from '@shared/validators/match-validators';
+import { Icon } from '@shared/ui/icon';
+import { TeamCrest } from '@shared/ui/team-crest';
 
 const REQUIRED_TEXT = [Validators.required, notBlank];
 
 /** The fields of a match. The page around it loads the choices and saves the result. */
 @Component({
   selector: 'app-match-form',
-  imports: [MatButton, MatFormFieldModule, MatInput, MatSelectModule, ReactiveFormsModule],
+  imports: [
+    Icon,
+    TeamCrest,
+    MatButton,
+    MatDatepickerModule,
+    MatFormFieldModule,
+    MatIconButton,
+    MatInput,
+    MatSelectModule,
+    ReactiveFormsModule,
+  ],
   templateUrl: './match-form.html',
+  providers: [provideIsoDates()],
 })
 export class MatchForm implements OnInit {
   readonly teams = input.required<Team[]>();
@@ -42,19 +57,23 @@ export class MatchForm implements OnInit {
   private savedValues = '';
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  protected readonly today = new IsoDateAdapter().today();
   protected readonly form = inject(NonNullableFormBuilder).group({
     // 0 means nothing chosen yet, and no record has that id.
     homeTeamId: [0, Validators.min(1)],
     awayTeamId: [0, [Validators.min(1), differentChoice('homeTeamId')]],
     stadiumId: [0, Validators.min(1)],
-    kickoff: ['', [Validators.required, futureCairoTime]],
+    date: ['', Validators.required],
+    time: ['', [Validators.required, futureCairoTimeOn('date')]],
     mainReferee: ['', REQUIRED_TEXT],
     linesman1: ['', [...REQUIRED_TEXT, differentName('mainReferee')]],
     linesman2: ['', [...REQUIRED_TEXT, differentName('mainReferee', 'linesman1')]],
   });
 
   constructor() {
-    const { homeTeamId, awayTeamId, mainReferee, linesman1, linesman2 } = this.form.controls;
+    const { homeTeamId, awayTeamId, date, time, mainReferee, linesman1, linesman2 } =
+      this.form.controls;
+    date.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => time.updateValueAndValidity());
     homeTeamId.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => awayTeamId.updateValueAndValidity());
@@ -71,11 +90,13 @@ export class MatchForm implements OnInit {
     if (match) {
       const { homeTeamId, awayTeamId, stadiumId, kickoff, mainReferee, linesmen } = match;
       const [linesman1, linesman2] = linesmen;
+      const [date, time] = isoToCairo(kickoff).split('T');
       this.form.setValue({
         homeTeamId,
         awayTeamId,
         stadiumId,
-        kickoff: isoToCairo(kickoff),
+        date,
+        time,
         mainReferee,
         linesman1,
         linesman2,
@@ -100,10 +121,10 @@ export class MatchForm implements OnInit {
       this.host.nativeElement.querySelector<HTMLElement>('.ng-invalid[formControlName]')?.focus();
       return;
     }
-    const { kickoff, mainReferee, linesman1, linesman2, ...ids } = this.form.getRawValue();
+    const { date, time, mainReferee, linesman1, linesman2, ...ids } = this.form.getRawValue();
     this.save.emit({
       ...ids,
-      kickoff: cairoToIso(kickoff),
+      kickoff: cairoToIso(`${date}T${time}`),
       mainReferee: mainReferee.trim(),
       linesmen: [linesman1.trim(), linesman2.trim()],
     });

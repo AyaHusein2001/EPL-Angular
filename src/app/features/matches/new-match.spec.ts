@@ -22,7 +22,8 @@ const STADIUMS = [{ id: 4, name: 'Suez Stadium', city: 'Suez', rows: 5, seatsPer
 
 const CHOICES = { 'Home team': 'Zamalek', 'Away team': 'Al Ahly', Stadium: 'Suez Stadium, Suez' };
 const TEXT = {
-  'Date and time': '2027-07-10T20:00',
+  Date: '10/07/2027',
+  Time: '20:00',
   'Main referee': 'Karim Mansour',
   'First linesman': 'Tarek Adel',
   'Second linesman': 'Hany Fouad',
@@ -142,12 +143,16 @@ describe('NewMatch', () => {
     await open();
     await fillIn();
     // It is 20:00 in Cairo.
-    await type('Date and time', '2027-03-01T20:00');
-    expect(await errorsOf('Date and time')).toHaveLength(1);
+    await type('Date', '01/03/2027');
+    expect(await errorsOf('Date')).toEqual([]);
+    await type('Time', '20:00');
+    expect(await errorsOf('Time')).toHaveLength(1);
     await click('Add match');
     expect(create).not.toHaveBeenCalled();
-    await type('Date and time', '2027-03-01T20:01');
-    expect(await errorsOf('Date and time')).toEqual([]);
+    await type('Time', '20:01');
+    expect(await errorsOf('Time')).toEqual([]);
+    await type('Date', '28/02/2027');
+    expect(await errorsOf('Date')).toEqual(['Enter today or a later date.']);
   });
 
   it('should require three different officials, ignoring case and spaces', async () => {

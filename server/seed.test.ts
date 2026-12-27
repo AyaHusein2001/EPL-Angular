@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { compareSync } from 'bcryptjs';
+import { crestPath } from '../src/app/shared/models/team-crest.ts';
 import { cairoDateTime } from './cairo-time.ts';
 import { createSeed, DEMO_PASSWORD } from './seed.ts';
 
@@ -13,6 +15,12 @@ describe('seed', () => {
   it('has exactly 18 different teams', () => {
     assert.equal(seed.teams.length, 18);
     assert.equal(new Set(seed.teams.map((team) => team.name)).size, 18);
+  });
+
+  it('has a crest for every team', () => {
+    for (const { name } of seed.teams) {
+      assert.ok(existsSync(new URL(`../public/${crestPath(name)}`, import.meta.url)), name);
+    }
   });
 
   it('has one administrator, one manager and two fans, all approved', () => {

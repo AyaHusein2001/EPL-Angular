@@ -110,7 +110,8 @@ describe('EditMatch', () => {
     expect(await (await select('Home team')).getValueText()).toBe('Zamalek');
     expect(await (await select('Away team')).getValueText()).toBe('Al Ahly');
     expect(await (await select('Stadium')).getValueText()).toBe('Suez Stadium, Suez');
-    expect(await (await input('Date and time')).getValue()).toBe('2027-07-10T20:00');
+    expect(await (await input('Date')).getValue()).toBe('10/07/2027');
+    expect(await (await input('Time')).getValue()).toBe('20:00');
     expect(await (await input('Main referee')).getValue()).toBe('Karim Mansour');
     expect(await (await input('First linesman')).getValue()).toBe('Tarek Adel');
     expect(await (await input('Second linesman')).getValue()).toBe('Hany Fouad');
@@ -133,10 +134,10 @@ describe('EditMatch', () => {
   it('should validate like the create form', async () => {
     await open();
     await (await select('Away team')).clickOptions({ text: 'Zamalek' });
-    await (await input('Date and time')).setValue('2027-02-01T20:00');
+    await (await input('Date')).setValue('01/02/2027');
     await (await input('First linesman')).setValue('Karim Mansour');
     await click('Save changes');
-    for (const label of ['Away team', 'Date and time', 'First linesman']) {
+    for (const label of ['Away team', 'Date', 'First linesman']) {
       expect(await (await field(label)).hasErrors(), label).toBe(true);
     }
     expect(api.update).not.toHaveBeenCalled();

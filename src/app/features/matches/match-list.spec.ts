@@ -82,13 +82,14 @@ describe('MatchList', () => {
       ),
     ]);
   const select = async (index: number) => (await loader.getAllHarnesses(MatSelectHarness))[index];
-  const dateInput = () => page.querySelector<HTMLInputElement>('input[type=date]')!;
+  const dateInput = () => page.querySelector<HTMLInputElement>('input[placeholder]')!;
   async function choose(index: number, text: string): Promise<void> {
     await (await select(index)).clickOptions({ text });
     await stable();
   }
   async function pickDate(date: string): Promise<void> {
     dateInput().value = date;
+    dateInput().dispatchEvent(new Event('input'));
     dateInput().dispatchEvent(new Event('change'));
     await stable();
   }
@@ -110,11 +111,20 @@ describe('MatchList', () => {
     ]);
   });
 
-  it('should mark finished and running matches on their cards', async () => {
+  it('should group the matches of a section by Cairo month', async () => {
+    await open();
+    await stable();
+    const months = [...page.querySelectorAll('section')].map((section) =>
+      [...section.querySelectorAll('h3')].map((month) => month.textContent!.trim()),
+    );
+    expect(months).toEqual([['March 2027'], ['March 2027'], ['March 2027', 'February 2027']]);
+  });
+
+  it('should mark finished and running matches', async () => {
     await open();
     await stable();
     const text = (index: number) =>
-      page.querySelectorAll('section')[index].querySelector('app-match-card')!.textContent;
+      page.querySelectorAll('section')[index].querySelector('app-match-row')!.textContent;
     expect(text(0)).not.toMatch(/finished|in progress/);
     expect(text(1)).toContain('in progress');
     expect(text(2)).toContain('finished');
@@ -142,18 +152,19 @@ describe('MatchList', () => {
   it('should filter by the Cairo day', async () => {
     await open();
     await stable();
-    await pickDate('2027-03-05');
+    await pickDate('05/03/2027');
     expect(router.url).toBe('/matches?date=2027-03-05');
     expect(sections()).toEqual([['Upcoming', [4]]]);
     await pickDate('');
     expect(router.url).toBe('/matches');
   });
 
-  it('should wait while the year is being typed', async () => {
-    await open();
+  it('should clear text that is not a date, and its filter', async () => {
+    await open('/matches?date=2027-03-05');
     await stable();
-    await pickDate('0002-03-05');
+    await pickDate('31/02/2027');
     expect(router.url).toBe('/matches');
+    expect(dateInput().value).toBe('');
   });
 
   it('should restore the filters from the URL, as after a refresh', async () => {
@@ -162,7 +173,7 @@ describe('MatchList', () => {
     expect(sections()).toEqual([['Upcoming', [2]]]);
     expect(await (await select(0)).getValueText()).toBe('Smouha');
     expect(await (await select(1)).getValueText()).toBe('Cairo Stadium');
-    expect(dateInput().value).toBe('2027-03-20');
+    expect(dateInput().value).toBe('20/03/2027');
   });
 
   it('should go back to the previous filters', async () => {

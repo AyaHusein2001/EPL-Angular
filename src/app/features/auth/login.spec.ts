@@ -121,6 +121,6 @@ describe('Login', () => {
 
   it('should link to registration', async () => {
     await open();
-    expect(page.querySelector('a')?.getAttribute('href')).toBe('/auth/register');
+    expect(page.querySelector('form + p a')?.getAttribute('href')).toBe('/auth/register');
   });
 });

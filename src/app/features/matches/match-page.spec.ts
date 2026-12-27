@@ -93,14 +93,14 @@ describe('MatchPage', () => {
       ...[...item.querySelectorAll('dd')].map((value) => value.textContent!.trim()),
     ]);
     expect(details).toEqual([
-      ['Home team', 'Al Ahly'],
-      ['Away team', 'Zamalek'],
-      ['Date and time (Cairo)', expect.stringMatching(/10 May 2027.*20:00/)],
       ['Stadium', 'Suez Stadium, Suez'],
       ['Main referee', 'Karim Mansour'],
       ['Linesmen', 'Tarek Adel', 'Hany Fouad'],
     ]);
-    expect(page.textContent).toContain('50 in total');
+    expect(page.querySelector('time')!.textContent).toMatch(/10 May 2027.*20:00/);
+    const text = page.textContent!.replace(/\s+/g, ' ');
+    expect(text).toMatch(/Al Ahly ?Home team ?VS ?Zamalek ?Away team/);
+    expect(text).toContain('50 in total');
   });
 
   it.each<[Role | 'guest', string, string[][]]>([
@@ -133,9 +133,16 @@ describe('MatchPage', () => {
         [...item.children].map((part) => part.textContent!.trim()).join(': '),
       );
     const drawn = (status: string) =>
-      [...page.querySelectorAll('[role=gridcell]')]
+      [...document.querySelectorAll('mat-dialog-container [role=gridcell]')]
         .map((seat) => seat.getAttribute('aria-label')!)
         .filter((label) => label.endsWith(status));
+
+    async function viewSeats(): Promise<void> {
+      expect(document.querySelector('[role=grid]')).toBeNull();
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'View seats' }))).click();
+      await stable();
+    }
 
     it.each<[Role | 'guest', string]>([
       ['guest', BEFORE],
@@ -144,11 +151,12 @@ describe('MatchPage', () => {
       ['manager', BEFORE],
       ['manager', DURING],
       ['manager', AFTER],
-    ])('should show a %s at %s the seats, with totals that match the map', async (role, now) => {
+    ])('should show a %s at %s the totals, and a dialog with the same seats', async (role, now) => {
       await open({ role, now });
       await stable();
       expect(reservedSeats).toHaveBeenCalledExactlyOnceWith(7);
       expect(totals()).toEqual(['Vacant seats: 47', 'Reserved seats: 3']);
+      await viewSeats();
       expect(drawn('vacant')).toHaveLength(47);
       expect(drawn('reserved')).toEqual([
         'Row A, seat 2, reserved',
@@ -160,9 +168,10 @@ describe('MatchPage', () => {
     it('should not let anyone select a seat here', async () => {
       await open({ role: 'fan' });
       await stable();
-      page.querySelector<HTMLElement>('[role=gridcell]')!.click();
+      await viewSeats();
+      document.querySelector<HTMLElement>('[role=gridcell]')!.click();
       await stable();
-      expect(page.querySelector('[role=grid]')!.getAttribute('aria-readonly')).toBe('true');
+      expect(document.querySelector('[role=grid]')!.getAttribute('aria-readonly')).toBe('true');
       expect(drawn('selected')).toEqual([]);
     });
 
@@ -190,7 +199,7 @@ describe('MatchPage', () => {
       expect(page.querySelector('[role=alert]')?.textContent).toContain(
         'seats could not be loaded',
       );
-      expect(page.querySelector('[role=grid]')).toBeNull();
+      expect(page.textContent).not.toContain('View seats');
       reservedSeats.mockReturnValue(of(['A1']));
       const loader = TestbedHarnessEnvironment.loader(harness.fixture);
       await (await loader.getHarness(MatButtonHarness.with({ text: 'Try again' }))).click();

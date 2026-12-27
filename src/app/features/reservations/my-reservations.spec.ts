@@ -151,7 +151,8 @@ describe('MyReservations', () => {
 
   describe('cancelling', () => {
     let root: HarnessLoader;
-    const cancelButtons = () => root.getAllHarnesses(MatButtonHarness.with({ ancestor: 'li' }));
+    const cancelButtons = () =>
+      root.getAllHarnesses(MatButtonHarness.with({ ancestor: 'li', text: /^Cancel/ }));
     const dialog = () => root.getHarness(MatDialogHarness);
     const dialogs = () => root.getAllHarnesses(MatDialogHarness);
     const alert = () => page.querySelector('[role=alert]')!.textContent!.trim();

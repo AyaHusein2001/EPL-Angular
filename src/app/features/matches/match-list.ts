@@ -1,16 +1,19 @@
 import { Component, computed, inject } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
+import { MatDatepickerInputEvent, MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { MatchApi } from '@core/api/match-api';
+import { provideIsoDates } from '@shared/dates/iso-dates';
 import { matchesIn, MatchPhase } from '@shared/models/match-schedule';
 import { MatchDetails } from '@shared/models/match.model';
-import { cairoDay } from '@shared/pipes/cairo-date';
-import { MatchCard } from '@shared/ui/match-card';
+import { CairoDate, cairoDay } from '@shared/pipes/cairo-date';
+import { MatchRow } from '@shared/ui/match-row';
+import { TeamCrest } from '@shared/ui/team-crest';
 import { isCalendarDate } from '@shared/validators/account-rules';
 
 const SECTIONS: { phase: MatchPhase; title: string }[] = [
@@ -28,14 +31,18 @@ interface Option {
 @Component({
   selector: 'app-match-list',
   imports: [
+    CairoDate,
+    TeamCrest,
     MatButton,
-    MatchCard,
+    MatchRow,
+    MatDatepickerModule,
     MatFormFieldModule,
     MatInput,
     MatProgressSpinner,
     MatSelectModule,
   ],
   templateUrl: './match-list.html',
+  providers: [provideIsoDates()],
 })
 export class MatchList {
   private readonly matchApi = inject(MatchApi);
@@ -75,14 +82,14 @@ export class MatchList {
     const now = Date.now();
     return SECTIONS.map(({ phase, title }) => ({
       title,
-      matches: matchesIn<MatchDetails>(phase, this.found(), now),
-    })).filter(({ matches }) => matches.length);
+      months: byMonth(matchesIn<MatchDetails>(phase, this.found(), now)),
+    })).filter(({ months }) => months.length);
   });
 
-  protected setDate(date: string): void {
-    // While a year is typed, the browser reports dates such as 0002-05-10. Wait for the rest.
-    if (date && date < '1900') return;
-    this.setFilters({ date });
+  protected setDate({ value, target }: MatDatepickerInputEvent<string>): void {
+    // Also clears text that is not a date, so the field never shows a filter that is not used.
+    if (!value) target.value = null;
+    this.setFilters({ date: value });
   }
 
   protected setFilters(filters: Params): void {
@@ -95,6 +102,16 @@ export class MatchList {
       queryParamsHandling: 'merge',
     });
   }
+}
+
+/** Splits sorted matches into Cairo calendar months, in the same order. */
+function byMonth(matches: MatchDetails[]): MatchDetails[][] {
+  const months = new Map<string, MatchDetails[]>();
+  for (const match of matches) {
+    const month = cairoDay(match.kickoff).slice(0, 7);
+    months.set(month, [...(months.get(month) ?? []), match]);
+  }
+  return [...months.values()];
 }
 
 /** Unique, by name. */

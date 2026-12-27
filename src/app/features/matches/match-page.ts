@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, TemplateRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { MatchApi } from '@core/api/match-api';
 import { Auth } from '@core/auth/auth';
 import { idFromUrl } from '@shared/id-from-url';
@@ -11,16 +12,35 @@ import { matchPhase } from '@shared/models/match-schedule';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { MatchPhaseBadge } from '@shared/ui/match-phase-badge';
 import { SeatMap } from '@shared/ui/seat-map';
+import { TeamCrest } from '@shared/ui/team-crest';
+import { Icon } from '@shared/ui/icon';
+import { SEAT_DIALOG } from './seat-dialog';
 
 @Component({
   selector: 'app-match-page',
-  imports: [CairoDate, MatButton, MatchPhaseBadge, MatProgressSpinner, RouterLink, SeatMap],
+  imports: [
+    Icon,
+    CairoDate,
+    MatButton,
+    MatDialogModule,
+    MatchPhaseBadge,
+    MatProgressSpinner,
+    RouterLink,
+    RouterOutlet,
+    SeatMap,
+    TeamCrest,
+  ],
   templateUrl: './match-page.html',
 })
 export class MatchPage {
   private readonly matchApi = inject(MatchApi);
+  private readonly dialog = inject(MatDialog);
 
   private readonly id = idFromUrl();
+
+  // Some crests are dark, so they need a white background.
+  protected readonly crestClass =
+    'size-20 rounded-full bg-surface-container-lowest p-3 scheme-light sm:size-32 sm:p-5';
 
   protected readonly role = inject(Auth).role;
   protected readonly request = rxResource({
@@ -55,4 +75,8 @@ export class MatchPage {
     if (match) return `${match.homeTeam.name} vs ${match.awayTeam.name}`;
     return this.notFound() ? 'Match not found' : 'Match details';
   });
+
+  protected showSeats(content: TemplateRef<unknown>): void {
+    this.dialog.open(content, SEAT_DIALOG);
+  }
 }

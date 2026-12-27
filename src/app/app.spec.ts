@@ -29,9 +29,27 @@ describe('App', () => {
     await vi.waitFor(() =>
       expect(page.querySelector('main h1')?.textContent).toContain('Egyptian Premier League'),
     );
-    expect(page.querySelector('header')).toBeTruthy();
+    await vi.waitFor(() => expect(page.querySelector('header')).toBeTruthy());
     expect(page.querySelector('footer')).toBeTruthy();
   });
+
+  it.each(['/auth/login', '/auth/register'])(
+    'should show %s alone, and the header again after leaving it',
+    async (url) => {
+      const fixture = TestBed.createComponent(App);
+      const page: HTMLElement = fixture.nativeElement;
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl(url);
+      await vi.waitFor(() => expect(page.querySelector('main a[href="/"]')).toBeTruthy());
+      expect(page.querySelector('main h1')).toBeTruthy();
+      expect(page.querySelector('app-header')).toBeNull();
+      expect(page.querySelector('app-footer')).toBeNull();
+
+      await router.navigateByUrl('/');
+      await vi.waitFor(() => expect(page.querySelector('app-header')).toBeTruthy());
+      expect(page.querySelector('app-footer')).toBeTruthy();
+    },
+  );
 });
 
 describe('app configuration', () => {
@@ -75,6 +93,7 @@ describe('routes', () => {
     ['/reservations/1', 'Your reservation', 'fan'],
     ['/profile', 'Profile', 'fan'],
     ['/admin', 'Users', 'administrator'],
+    ['/admin/approvals', 'Waiting for approval', 'administrator'],
     ['/nope', 'Page not found', 'guest'],
     ['/matches/no/such/page', 'Page not found', 'guest'],
   ])('should give %s the title "%s"', async (url, title, role) => {

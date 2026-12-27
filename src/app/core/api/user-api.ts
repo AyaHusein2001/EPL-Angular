@@ -23,6 +23,15 @@ export class UserApi {
     return this.http.put<User>(`${this.url}/${id}`, profile);
   }
 
+  /** Saves the user's own photo, as a `data:` address. */
+  setPhoto(id: number, photo: string): Observable<User> {
+    return this.http.put<User>(`${this.url}/${id}/photo`, { photo });
+  }
+
+  removePhoto(id: number): Observable<User> {
+    return this.http.delete<User>(`${this.url}/${id}/photo`);
+  }
+
   /** Lets a pending user log in with the role they asked for. */
   approve(id: number): Observable<User> {
     return this.http.post<User>(`${this.url}/${id}/approval`, null);

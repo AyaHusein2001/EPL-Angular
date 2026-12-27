@@ -1,6 +1,9 @@
 /* Keep this file as plain CSS: Tailwind v4 must not be processed by Sass. */
 @import 'tailwindcss';
 
+/* Windows high enough for bars that stay on screen: not phones on their side, nor a high zoom. */
+@custom-variant tall (@media (min-height: 35rem));
+
 /*
  * Colours and font come from the Material theme in styles.scss; nothing is defined here.
  * Tailwind's default palette is removed so only league colours are available.
@@ -29,9 +32,11 @@
   --color-on-error-container: var(--mat-sys-on-error-container);
 
   --color-surface: var(--mat-sys-surface);
+  --color-surface-container-lowest: var(--mat-sys-surface-container-lowest);
   --color-surface-container: var(--mat-sys-surface-container);
   --color-on-surface: var(--mat-sys-on-surface);
   --color-on-surface-variant: var(--mat-sys-on-surface-variant);
+  --color-scrim: var(--mat-sys-scrim);
   --color-outline: var(--mat-sys-outline);
   --color-outline-variant: var(--mat-sys-outline-variant);
 

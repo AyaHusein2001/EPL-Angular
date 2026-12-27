@@ -8,6 +8,7 @@ import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
@@ -46,7 +47,13 @@ describe('Users', () => {
   let fixture: ComponentFixture<Users>;
   let page: HTMLElement;
 
-  async function open(response: Observable<User[]> = of([APPROVED, NOUR, OMAR])): Promise<void> {
+  async function open(
+    response: Observable<User[]> = of([APPROVED, NOUR, OMAR]),
+    pendingOnly = true,
+  ): Promise<void> {
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: { snapshot: { data: pendingOnly ? { pendingOnly } : {} } },
+    });
     list.mockReturnValue(response);
     fixture = TestBed.createComponent(Users);
     page = fixture.nativeElement;
@@ -54,10 +61,7 @@ describe('Users', () => {
     fixture.detectChanges();
     await vi.waitFor(() => expect(list).toHaveBeenCalled());
   }
-  const PENDING = '[aria-labelledby=pending-users]';
-  const ALL = '[aria-labelledby=all-users]';
-  const names = (section = PENDING) =>
-    [...page.querySelectorAll(`${section} h3`)].map((name) => name.textContent!.trim());
+  const names = () => [...page.querySelectorAll('li h2')].map((name) => name.textContent!.trim());
   const buttons = (text: string | RegExp = /^(Approv|Try)/) =>
     TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(MatButtonHarness.with({ text }));
   const alert = () => page.querySelector('[role=alert]')!.textContent!.trim();
@@ -81,16 +85,21 @@ describe('Users', () => {
     await open();
     await fixture.whenStable();
     expect(names()).toEqual(['Nour Samy', 'Omar Samy']);
-    const details = [...page.querySelector('li')!.querySelectorAll('dt')].map((term) => [
-      term.textContent,
-      term.nextElementSibling!.textContent,
-    ]);
-    expect(details).toEqual([
-      ['Requested role', 'Manager'],
-      ['Username', 'nour99'],
-      ['Email', 'nour@example.com'],
-      ['City', 'Luxor'],
-    ]);
+    expect(page.querySelector('h1')!.textContent.trim()).toBe('Waiting for approval');
+    const [, account, request] = page.querySelector('li')!.querySelectorAll('h2, p');
+    expect(account.textContent.trim()).toBe('nour99, nour@example.com');
+    expect(request.textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'Requested role: Manager, city: Luxor',
+    );
+  });
+
+  it('should search the pending users, without a status filter', async () => {
+    await open();
+    await fixture.whenStable();
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    expect(await loader.getAllHarnesses(MatSelectHarness)).toHaveLength(1);
+    await (await loader.getHarness(MatInputHarness)).setValue('omar');
+    expect(names()).toEqual(['Omar Samy']);
   });
 
   it('should approve one user at a time, then take them off the list', async () => {
@@ -110,7 +119,7 @@ describe('Users', () => {
     await fixture.whenStable();
     expect(names()).toEqual(['Omar Samy']);
     expect(showMessage.mock.calls[0][0]).toBe('Nour Samy can now log in as a manager.');
-    expect(document.activeElement).toBe(page.querySelector('h2'));
+    expect(document.activeElement).toBe(page.querySelector('h1'));
     expect(await (await buttons())[0].isDisabled()).toBe(false);
   });
 
@@ -152,18 +161,28 @@ describe('Users', () => {
     expect(names()).toEqual(['Nour Samy']);
   });
 
+  it('should reject a pending user after confirmation', async () => {
+    await open(of([APPROVED, NOUR]));
+    await fixture.whenStable();
+    await (await buttons('Remove'))[0].click();
+    const root = TestbedHarnessEnvironment.documentRootLoader(fixture);
+    await (await root.getHarness(MatButtonHarness.with({ text: 'Remove account' }))).click();
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith(5));
+    await fixture.whenStable();
+    expect(page.textContent).toContain('Nobody is waiting for approval.');
+    expect(document.activeElement).toBe(page.querySelector('h1'));
+  });
+
   describe('all users', () => {
     const USERS = [ADMIN, APPROVED, FAN, NOUR];
     let root: HarnessLoader;
     const search = () => root.getHarness(MatInputHarness);
-    const count = () => page.querySelector(`${ALL} [role=status]`)!.textContent!.trim();
+    const count = () => page.querySelector('[role=status]')!.textContent!.trim();
     async function choose(index: number, text: string): Promise<void> {
       await (await root.getAllHarnesses(MatSelectHarness))[index].clickOptions({ text });
     }
     const removeButton = (name: string) =>
-      root.getHarness(
-        MatButtonHarness.with({ ancestor: ALL, selector: `[aria-label="Remove ${name}"]` }),
-      );
+      root.getHarness(MatButtonHarness.with({ selector: `[aria-label="Remove ${name}"]` }));
     async function answer(label: string): Promise<void> {
       const dialog = await root.getHarness(MatDialogHarness);
       await (await dialog.getHarness(MatButtonHarness.with({ text: label }))).click();
@@ -174,7 +193,7 @@ describe('Users', () => {
       await fixture.whenStable();
     }
     beforeEach(async () => {
-      await open(of(USERS));
+      await open(of(USERS), false);
       root = TestbedHarnessEnvironment.documentRootLoader(fixture);
       await fixture.whenStable();
     });
@@ -186,19 +205,19 @@ describe('Users', () => {
       ['nobody', []],
     ])('should search for "%s" by name, username and email', async (text, expected) => {
       await (await search()).setValue(text);
-      expect(names(ALL)).toEqual(expected);
+      expect(names()).toEqual(expected);
       expect(count()).toBe(`${expected.length} ${expected.length === 1 ? 'user' : 'users'}`);
     });
 
     it('should filter by role and status together, and clear the filters', async () => {
       await choose(0, 'Manager');
-      expect(names(ALL)).toEqual(['Mona Samy', 'Nour Samy']);
+      expect(names()).toEqual(['Mona Samy', 'Nour Samy']);
       await choose(1, 'Pending');
-      expect(names(ALL)).toEqual(['Nour Samy']);
+      expect(names()).toEqual(['Nour Samy']);
       await (await search()).setValue('mona');
-      expect(page.querySelector(ALL)!.textContent).toContain('No users fit these filters.');
+      expect(page.textContent).toContain('No users fit these filters.');
       await (await buttons('Clear filters'))[0].click();
-      expect(names(ALL)).toHaveLength(4);
+      expect(names()).toHaveLength(4);
       expect(await (await search()).getValue()).toBe('');
     });
 
@@ -209,30 +228,26 @@ describe('Users', () => {
       expect(text).toContain('reservations for upcoming matches are cancelled');
       await answer('Keep account');
       expect(remove).not.toHaveBeenCalled();
-      expect(names(ALL)).toHaveLength(4);
+      expect(names()).toHaveLength(4);
     });
 
     it('should remove the user after confirmation', async () => {
       await (await removeButton('Salma Samy')).click();
       await answer('Remove account');
       expect(remove).toHaveBeenCalledExactlyOnceWith(4);
-      expect(names(ALL)).toEqual(['Aida Samy', 'Mona Samy', 'Nour Samy']);
+      expect(names()).toEqual(['Aida Samy', 'Mona Samy', 'Nour Samy']);
       expect(showMessage.mock.calls[0][0]).toBe('The account of Salma Samy was removed.');
-      expect(document.activeElement?.id).toBe('all-users');
+      expect(document.activeElement).toBe(page.querySelector('h1'));
     });
 
-    it('should reject a pending user from the approval list', async () => {
-      await (
-        await root.getHarness(MatButtonHarness.with({ ancestor: PENDING, text: 'Remove' }))
-      ).click();
-      await answer('Remove account');
-      expect(remove).toHaveBeenCalledExactlyOnceWith(5);
-      expect(names()).toEqual([]);
-      expect(document.activeElement?.id).toBe('pending-users');
+    it('should leave approving to the approvals page', async () => {
+      expect(page.querySelector('h1')!.textContent.trim()).toBe('Users');
+      expect(names()).toContain('Nour Samy');
+      expect(await buttons()).toEqual([]);
     });
 
     it('should not offer to remove your own account', () => {
-      const own = page.querySelector(`${ALL} li`)!;
+      const own = page.querySelector('li')!;
       expect(own.textContent).toContain('Aida');
       expect(own.textContent).toContain('Your account');
       expect(own.querySelector('button')).toBeNull();
@@ -260,7 +275,7 @@ describe('Users', () => {
       await (await removeButton('Salma Samy')).click();
       await answer('Remove account');
       expect(alert()).toBe(expected);
-      expect(names(ALL)).toEqual(['Aida Samy']);
+      expect(names()).toEqual(['Aida Samy']);
       expect(showMessage).not.toHaveBeenCalled();
     });
   });

@@ -103,11 +103,14 @@ describe('Auth', () => {
     const auth = start();
     logIn(auth);
     const token = auth.token();
-    auth.updateUser({ ...FAN, firstName: 'Sara' });
+    const photo = 'data:image/png;base64,AAAA';
+    auth.updateUser({ ...FAN, firstName: 'Sara', photo });
     auth.updateUser({ ...FAN, id: FAN.id + 1, firstName: 'Other' });
     expect(auth.user()?.firstName).toBe('Sara');
     expect(auth.token()).toBe(token);
-    expect(start().user()?.firstName).toBe('Sara');
+    const restored = start().user();
+    expect(restored?.firstName).toBe('Sara');
+    expect(restored?.photo).toBe(photo);
   });
 
   it('should not store personal details it does not need', () => {

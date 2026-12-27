@@ -40,9 +40,8 @@ describe('Home', () => {
     page = fixture.nativeElement;
   }
 
-  const cards = () => [...page.querySelectorAll('app-match-card')];
-  const cardIds = () =>
-    cards().map((card) => Number(/Home (\d+)/.exec(card.querySelector('h3')!.textContent)![1]));
+  const cards = () => [...page.querySelectorAll('app-match-row')];
+  const cardIds = () => cards().map((card) => Number(/Home (\d+)/.exec(card.textContent)![1]));
   const links = () => [...page.querySelectorAll('a')].map((link) => link.getAttribute('href'));
 
   beforeEach(() => {

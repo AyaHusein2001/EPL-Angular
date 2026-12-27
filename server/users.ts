@@ -78,7 +78,7 @@ export function updateProfile(users: UserStore): RequestHandler {
     }
 
     // Every stored field is listed, so an address that was left out is removed.
-    const { id, username, email, role, status } = user;
+    const { id, username, email, role, status, photo } = user;
     const updated: StoredUser = {
       id,
       username,
@@ -86,9 +86,49 @@ export function updateProfile(users: UserStore): RequestHandler {
       email,
       role,
       status,
+      ...(photo ? { photo } : {}),
       passwordHash,
     };
     users.update(updated);
     res.json(toPublicUser(updated));
+  };
+}
+
+/** Room for about 60 KB of picture. The app sends far less. */
+const MAX_PHOTO_LENGTH = 80_000;
+/** How the bytes of each kind of picture start, in Base64. */
+const PHOTO =
+  /^data:image\/(jpeg;base64,\/9j\/|png;base64,iVBORw0KGgo|webp;base64,UklGR)[A-Za-z0-9+/]*={0,2}$/;
+
+/** Saves the photo of the signed-in user. Use after `authenticate`. */
+export function setPhoto(users: UserStore): RequestHandler {
+  return (req, res) => {
+    const user = currentUser(res);
+    if (String(user.id) !== req.params['id']) {
+      forbid(res);
+      return;
+    }
+    const { photo }: Record<string, unknown> = req.body ?? {};
+    // Only pictures: other data addresses, such as SVG or HTML, can hold scripts.
+    if (typeof photo !== 'string' || photo.length > MAX_PHOTO_LENGTH || !PHOTO.test(photo)) {
+      refuse(res, 400, 'The photo must be a JPEG, PNG or WebP picture of up to 60 KB.');
+      return;
+    }
+    const updated: StoredUser = { ...user, photo };
+    users.update(updated);
+    res.json(toPublicUser(updated));
+  };
+}
+
+/** Removes the photo of the signed-in user. Use after `authenticate`. */
+export function removePhoto(users: UserStore): RequestHandler {
+  return (req, res) => {
+    const { photo: _, ...user } = currentUser(res);
+    if (String(user.id) !== req.params['id']) {
+      forbid(res);
+      return;
+    }
+    users.update(user);
+    res.json(toPublicUser(user));
   };
 }

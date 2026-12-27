@@ -13,6 +13,7 @@ import { ReservationApi } from '@core/api/reservation-api';
 import { idFromUrl } from '@shared/id-from-url';
 import { matchPhase } from '@shared/models/match-schedule';
 import { CairoDate } from '@shared/pipes/cairo-date';
+import { MatchCrests } from '@shared/ui/match-crests';
 import { seatsFromUrl, seatsToUrl } from './seats-in-url';
 
 const CARD_NUMBER = /^\s*\d{4}([ -]?\d{4}){3}\s*$/;
@@ -25,6 +26,7 @@ const PIN = /^\d{4}$/;
 @Component({
   selector: 'app-payment',
   imports: [
+    MatchCrests,
     CairoDate,
     MatButton,
     MatFormFieldModule,

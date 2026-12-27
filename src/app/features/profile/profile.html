@@ -12,6 +12,7 @@
     </div>
     <button matButton="outlined" type="button" class="mt-4" (click)="retry()">Try again</button>
   } @else if (request.hasValue()) {
+    <app-profile-photo class="mb-8 block" />
     <form
       class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2"
       [formGroup]="form"
@@ -51,7 +52,18 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Birth date</mat-label>
-        <input matInput type="date" formControlName="birthDate" autocomplete="bday" />
+        <input
+          matInput
+          formControlName="birthDate"
+          autocomplete="bday"
+          placeholder="DD/MM/YYYY"
+          min="1900-01-01"
+          [max]="yesterday"
+          [matDatepicker]="birthDayPicker"
+        />
+        <mat-datepicker-toggle matIconSuffix [for]="birthDayPicker" />
+        <!-- Starts with the years, because a birthday is many months back. -->
+        <mat-datepicker #birthDayPicker startView="multi-year" />
         <mat-error>
           @if (form.controls.birthDate.hasError('required')) {
             Enter your full birth date.

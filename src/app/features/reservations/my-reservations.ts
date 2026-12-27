@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -23,7 +22,9 @@ import { MatchDetails } from '@shared/models/match.model';
 import { Reservation } from '@shared/models/reservation.model';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { ConfirmDialog, ConfirmDialogData } from '@shared/ui/confirm-dialog';
+import { MatchCrests } from '@shared/ui/match-crests';
 import { MatchPhaseBadge } from '@shared/ui/match-phase-badge';
+import { TicketPaper } from './ticket-paper';
 
 interface Ticket {
   reservation: Reservation;
@@ -32,7 +33,15 @@ interface Ticket {
 
 @Component({
   selector: 'app-my-reservations',
-  imports: [CairoDate, MatButton, MatCardModule, MatchPhaseBadge, MatProgressSpinner, RouterLink],
+  imports: [
+    MatchCrests,
+    CairoDate,
+    MatButton,
+    MatchPhaseBadge,
+    MatProgressSpinner,
+    RouterLink,
+    TicketPaper,
+  ],
   templateUrl: './my-reservations.html',
 })
 export class MyReservations {

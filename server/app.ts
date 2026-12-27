@@ -18,7 +18,7 @@ import type { ReservationStore } from './reservations.ts';
 import { cancelReservation, createReservation } from './reservations.ts';
 import type { StadiumStore } from './stadiums.ts';
 import { createStadium } from './stadiums.ts';
-import { removeUser, updateProfile } from './users.ts';
+import { removePhoto, removeUser, setPhoto, updateProfile } from './users.ts';
 
 interface AppOptions {
   /** Path of the JSON file, or the data itself to keep it in memory. */
@@ -134,6 +134,8 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
     else notFound(res);
   });
   app.put('/users/:id', signedIn, updateProfile(users));
+  app.put('/users/:id/photo', signedIn, setPhoto(users));
+  app.delete('/users/:id/photo', signedIn, removePhoto(users));
   app.post('/users/:id/approval', signedIn, allow('administrator'), approveUser(users));
   app.delete('/users/:id', signedIn, allow('administrator'), removeUser(users, reservations));
 

@@ -13,6 +13,18 @@ describe('CairoDate', () => {
     expect(pipe.transform('2027-07-10T18:00:00Z')).toContain('21:00');
   });
 
+  it('should show one part, on the Cairo day', () => {
+    const parts = ['weekday', 'day', 'month', 'month and year', 'date', 'time'] as const;
+    expect(parts.map((part) => pipe.transform('2027-01-31T22:30:00Z', part))).toEqual([
+      'Mon',
+      '1',
+      'Feb',
+      'February 2027',
+      'Mon, 1 Feb 2027',
+      '00:30',
+    ]);
+  });
+
   it('should convert from other time zones', () => {
     expect(pipe.transform('2027-01-10T23:30:00+00:00')).toContain('11 Jan 2027');
   });

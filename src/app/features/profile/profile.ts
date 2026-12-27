@@ -3,6 +3,7 @@ import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@a
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
@@ -13,6 +14,7 @@ import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
 import { HasUnsavedChanges } from '@core/guards/unsaved-changes';
 import { Gender, ProfileInput, User } from '@shared/models/user.model';
+import { provideIsoDates, yesterday } from '@shared/dates/iso-dates';
 import { GOVERNORATES } from '@shared/validators/account-rules';
 import {
   notBlank,
@@ -20,6 +22,7 @@ import {
   sameAs,
   strongPassword,
 } from '@shared/validators/account-validators';
+import { ProfilePhoto } from './profile-photo';
 
 const REQUIRED_TEXT = [Validators.required, notBlank];
 
@@ -27,13 +30,16 @@ const REQUIRED_TEXT = [Validators.required, notBlank];
   selector: 'app-profile',
   imports: [
     MatButton,
+    MatDatepickerModule,
     MatFormFieldModule,
     MatInput,
     MatProgressSpinner,
     MatSelectModule,
+    ProfilePhoto,
     ReactiveFormsModule,
   ],
   templateUrl: './profile.html',
+  providers: [provideIsoDates()],
   host: { '(window:beforeunload)': 'warnBeforeClosing($event)' },
 })
 export class Profile implements HasUnsavedChanges {
@@ -45,6 +51,7 @@ export class Profile implements HasUnsavedChanges {
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   protected readonly governorates = GOVERNORATES;
+  protected readonly yesterday = yesterday();
   protected readonly form = inject(NonNullableFormBuilder).group({
     firstName: ['', REQUIRED_TEXT],
     lastName: ['', REQUIRED_TEXT],

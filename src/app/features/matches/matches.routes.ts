@@ -20,6 +20,16 @@ export const MATCHES_ROUTES: Routes = [
     path: ':id',
     title: 'Match details',
     loadComponent: () => import('./match-page').then((m) => m.MatchPage),
+    children: [
+      {
+        // A dialog over the match page.
+        path: 'reserve',
+        title: 'Reserve seats',
+        canActivate: [roleGuard],
+        data: { roles: ['fan'] satisfies Role[] },
+        loadComponent: () => import('./reserve-dialog').then((m) => m.ReserveDialog),
+      },
+    ],
   },
   {
     path: ':id/edit',
@@ -28,13 +38,6 @@ export const MATCHES_ROUTES: Routes = [
     data: { roles: ['manager'] satisfies Role[] },
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () => import('./edit-match').then((m) => m.EditMatch),
-  },
-  {
-    path: ':id/reserve',
-    title: 'Reserve seats',
-    canActivate: [roleGuard],
-    data: { roles: ['fan'] satisfies Role[] },
-    loadComponent: () => import('./reserve-seats').then((m) => m.ReserveSeats),
   },
   {
     // Receives the chosen seats as `?seats=B7,B8`.

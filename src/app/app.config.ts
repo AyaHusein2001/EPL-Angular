@@ -28,8 +28,12 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
-      // Keeps the browser history right when a guard stops the back button.
-      withRouterConfig({ canceledNavigationResolution: 'computed' }),
+      withRouterConfig({
+        // Keeps the browser history right when a guard stops the back button.
+        canceledNavigationResolution: 'computed',
+        // Lets a dialog's route read the id of the page it is on.
+        paramsInheritanceStrategy: 'always',
+      }),
     ),
     { provide: TitleStrategy, useExisting: PageTitle },
   ],

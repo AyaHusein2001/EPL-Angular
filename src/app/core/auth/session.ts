@@ -1,7 +1,10 @@
 import { Role, User } from '@shared/models/user.model';
 
 /** The few user fields kept in the browser. The rest stays on the server. */
-export type SessionUser = Pick<User, 'id' | 'username' | 'firstName' | 'lastName' | 'role'>;
+export type SessionUser = Pick<
+  User,
+  'id' | 'username' | 'firstName' | 'lastName' | 'role' | 'photo'
+>;
 
 export interface Session {
   token: string;
@@ -17,8 +20,11 @@ const ROLES: readonly unknown[] = ['administrator', 'manager', 'fan'] satisfies 
  */
 
 export function saveSession({ token, user }: { token: string; user: User }): Session {
-  const { id, username, firstName, lastName, role } = user;
-  const session = { token, user: { id, username, firstName, lastName, role } };
+  const { id, username, firstName, lastName, role, photo } = user;
+  const session = {
+    token,
+    user: { id, username, firstName, lastName, role, ...(photo && { photo }) },
+  };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
   return session;
 }

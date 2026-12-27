@@ -13,7 +13,9 @@
     <mat-label>Home team</mat-label>
     <mat-select formControlName="homeTeamId" required>
       @for (team of teams(); track team.id) {
-        <mat-option [value]="team.id">{{ team.name }}</mat-option>
+        <mat-option [value]="team.id">
+          <app-team-crest class="mr-2 size-6 align-middle" [team]="team" />{{ team.name }}
+        </mat-option>
       }
     </mat-select>
     <mat-error>Choose the home team.</mat-error>
@@ -23,7 +25,9 @@
     <mat-label>Away team</mat-label>
     <mat-select formControlName="awayTeamId" required>
       @for (team of teams(); track team.id) {
-        <mat-option [value]="team.id">{{ team.name }}</mat-option>
+        <mat-option [value]="team.id">
+          <app-team-crest class="mr-2 size-6 align-middle" [team]="team" />{{ team.name }}
+        </mat-option>
       }
     </mat-select>
     <mat-error>
@@ -35,7 +39,7 @@
     </mat-error>
   </mat-form-field>
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-form-field appearance="outline" class="sm:col-span-2">
     <mat-label>Stadium</mat-label>
     <mat-select formControlName="stadiumId" required>
       @for (stadium of stadiums(); track stadium.id) {
@@ -49,14 +53,46 @@
   </mat-form-field>
 
   <mat-form-field appearance="outline">
-    <mat-label>Date and time</mat-label>
-    <input matInput type="datetime-local" formControlName="kickoff" required />
+    <mat-label>Date</mat-label>
+    <input
+      matInput
+      formControlName="date"
+      autocomplete="off"
+      placeholder="DD/MM/YYYY"
+      required
+      [min]="today"
+      [matDatepicker]="datePicker"
+    />
+    <mat-datepicker-toggle matIconSuffix [for]="datePicker" />
+    <mat-datepicker #datePicker />
+    <mat-error>
+      @if (form.controls.date.hasError('required')) {
+        Enter the full date.
+      } @else {
+        Enter today or a later date.
+      }
+    </mat-error>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Time</mat-label>
+    <input #time matInput type="time" formControlName="time" required />
+    <!-- Material hides the browser's own button. -->
+    <button
+      matIconButton
+      matIconSuffix
+      type="button"
+      aria-label="Open time picker"
+      (click)="time.showPicker()"
+    >
+      <app-icon class="size-6" name="clock" />
+    </button>
     <mat-hint>In Cairo time.</mat-hint>
     <mat-error>
-      @if (form.controls.kickoff.hasError('required')) {
-        Enter the full date and time.
+      @if (form.controls.time.hasError('required')) {
+        Enter the full time.
       } @else {
-        Enter a date and time in the future, in Cairo time.
+        Enter a time in the future, in Cairo time.
       }
     </mat-error>
   </mat-form-field>

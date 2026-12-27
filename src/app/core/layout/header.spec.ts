@@ -75,7 +75,7 @@ describe('Header', () => {
     ['guest', ['Matches', 'Log in', 'Register']],
     ['fan', ['Matches', 'My reservations', 'Profile']],
     ['manager', ['Matches', 'Add match', 'Stadiums']],
-    ['administrator', ['Matches', 'Users']],
+    ['administrator', ['Matches', 'Users', 'Approvals']],
   ])('should show a %s the links %j', async (role, links) => {
     await create(role);
     expect(linkTexts()).toEqual(links);

@@ -1,4 +1,4 @@
-<h1 #title tabindex="-1" class="text-3xl font-bold">{{ heading() }}</h1>
+<h1 #title tabindex="-1" class="text-3xl font-bold" [class.sr-only]="match()">{{ heading() }}</h1>
 
 @if (request.isLoading()) {
   <div role="status" class="mt-6 flex items-center gap-3">
@@ -11,72 +11,93 @@
   </p>
   <a matButton="filled" routerLink="/matches">See all matches</a>
 } @else if (match(); as match) {
-  <app-match-phase-badge [match]="match" />
-
-  <dl class="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-    <div>
-      <dt class="text-sm text-on-surface-variant">Home team</dt>
-      <dd>{{ match.homeTeam.name }}</dd>
+  <!-- The heading above is hidden here, because the banner shows the teams. -->
+  <div class="relative overflow-hidden rounded-2xl bg-surface p-6 text-center sm:p-10">
+    <img class="absolute inset-0 size-full object-cover" src="images/stadium-day.webp" alt="" />
+    <div class="absolute inset-0 bg-surface/80"></div>
+    <div class="relative grid grid-cols-[1fr_auto_1fr] items-start gap-3 sm:gap-8">
+      <div class="flex flex-col items-center gap-3">
+        <app-team-crest [class]="crestClass" [team]="match.homeTeam" />
+        <div>
+          <p class="font-bold sm:text-2xl">{{ match.homeTeam.name }}</p>
+          <p class="text-sm text-on-surface-variant">Home team</p>
+        </div>
+      </div>
+      <p class="mt-6 text-xl font-bold text-on-surface-variant sm:mt-11 sm:text-4xl">VS</p>
+      <div class="flex flex-col items-center gap-3">
+        <app-team-crest [class]="crestClass" [team]="match.awayTeam" />
+        <div>
+          <p class="font-bold sm:text-2xl">{{ match.awayTeam.name }}</p>
+          <p class="text-sm text-on-surface-variant">Away team</p>
+        </div>
+      </div>
     </div>
-    <div>
-      <dt class="text-sm text-on-surface-variant">Away team</dt>
-      <dd>{{ match.awayTeam.name }}</dd>
-    </div>
-    <div>
-      <dt class="text-sm text-on-surface-variant">Date and time (Cairo)</dt>
-      <dd>
+    <div class="relative mt-6 flex flex-col items-center">
+      <p class="text-lg font-medium sm:text-xl">
         <time [attr.datetime]="match.kickoff">{{ match.kickoff | cairoDate }}</time>
-      </dd>
+        <span class="text-on-surface-variant"> (Cairo)</span>
+      </p>
+      <app-match-phase-badge [match]="match" />
+      <div class="mt-5">
+        @switch (role()) {
+          @case ('manager') {
+            @if (phase() === 'finished') {
+              <p>This match is finished, so it can no longer be edited.</p>
+            } @else {
+              <a matButton="filled" [routerLink]="['/matches', match.id, 'edit']">Edit match</a>
+            }
+          }
+          @case ('administrator') {}
+          @default {
+            @if (phase() !== 'upcoming') {
+              <p>This match has started, so seats can no longer be reserved.</p>
+            } @else if (role() === 'fan') {
+              <a matButton="filled" [routerLink]="['/matches', match.id, 'reserve']"
+                >Reserve seats</a
+              >
+            } @else {
+              <p class="mb-3">Log in as a fan to reserve seats for this match.</p>
+              <a
+                matButton="filled"
+                routerLink="/auth/login"
+                [queryParams]="{ returnUrl: '/matches/' + match.id }"
+              >
+                <span class="flex items-center gap-2"
+                  ><app-icon class="size-5" name="login" />Log in to reserve</span
+                >
+              </a>
+            }
+          }
+        }
+      </div>
     </div>
+  </div>
+
+  <dl
+    class="mt-4 grid gap-x-8 gap-y-4 rounded-2xl border border-on-surface/10 bg-on-surface/5 p-5 sm:grid-cols-3"
+  >
     <div>
       <dt class="text-sm text-on-surface-variant">Stadium</dt>
-      <dd>{{ match.stadium.name }}, {{ match.stadium.city }}</dd>
+      <dd class="font-medium">{{ match.stadium.name }}, {{ match.stadium.city }}</dd>
     </div>
     <div>
       <dt class="text-sm text-on-surface-variant">Main referee</dt>
-      <dd>{{ match.mainReferee }}</dd>
+      <dd class="font-medium">{{ match.mainReferee }}</dd>
     </div>
     <div>
       <dt class="text-sm text-on-surface-variant">Linesmen</dt>
       @for (linesman of match.linesmen; track $index) {
-        <dd>{{ linesman }}</dd>
+        <dd class="font-medium">{{ linesman }}</dd>
       }
     </div>
   </dl>
 
-  <section class="mt-10">
-    <h2 #seatsTitle tabindex="-1" class="text-2xl font-bold">VIP lounge</h2>
-    <p class="mt-1 mb-4 text-on-surface-variant">
+  <section class="mt-4 rounded-2xl border border-on-surface/10 bg-on-surface/5 p-5">
+    <h2 #seatsTitle tabindex="-1" class="text-xl font-bold">VIP lounge</h2>
+    <p class="mt-1 text-on-surface-variant">
       {{ match.stadium.rows }} rows of {{ match.stadium.seatsPerRow }} seats,
       {{ match.stadium.rows * match.stadium.seatsPerRow }} in total.
     </p>
-
-    @switch (role()) {
-      @case ('manager') {
-        @if (phase() === 'finished') {
-          <p>This match is finished, so it can no longer be edited.</p>
-        } @else {
-          <a matButton="filled" [routerLink]="['/matches', match.id, 'edit']">Edit match</a>
-        }
-      }
-      @case ('administrator') {}
-      @default {
-        @if (phase() !== 'upcoming') {
-          <p>This match has started, so seats can no longer be reserved.</p>
-        } @else if (role() === 'fan') {
-          <a matButton="filled" [routerLink]="['/matches', match.id, 'reserve']">Reserve seats</a>
-        } @else {
-          <p class="mb-3">Log in as a fan to reserve seats for this match.</p>
-          <a
-            matButton="filled"
-            routerLink="/auth/login"
-            [queryParams]="{ returnUrl: '/matches/' + match.id }"
-          >
-            Log in to reserve
-          </a>
-        }
-      }
-    }
 
     @if (seatsRequest.isLoading()) {
       <div role="status" class="mt-6 flex items-center gap-3">
@@ -84,22 +105,33 @@
         Loading seats…
       </div>
     } @else if (seats(); as seats) {
-      <dl class="mt-6 mb-4 flex gap-8">
-        <div>
-          <dt class="text-sm text-on-surface-variant">Vacant seats</dt>
-          <dd class="text-2xl font-bold">{{ seats.vacantCount }}</dd>
-        </div>
-        <div>
-          <dt class="text-sm text-on-surface-variant">Reserved seats</dt>
-          <dd class="text-2xl font-bold">{{ seats.reserved.length }}</dd>
-        </div>
-      </dl>
-      <app-seat-map
-        [viewOnly]="true"
-        [rows]="match.stadium.rows"
-        [seatsPerRow]="match.stadium.seatsPerRow"
-        [reserved]="seats.reserved"
-      />
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
+        <dl class="flex gap-8">
+          <div>
+            <dt class="text-sm text-on-surface-variant">Vacant seats</dt>
+            <dd class="text-2xl font-bold">{{ seats.vacantCount }}</dd>
+          </div>
+          <div>
+            <dt class="text-sm text-on-surface-variant">Reserved seats</dt>
+            <dd class="text-2xl font-bold">{{ seats.reserved.length }}</dd>
+          </div>
+        </dl>
+        <button matButton="tonal" type="button" (click)="showSeats(seatsDialog)">View seats</button>
+      </div>
+      <ng-template #seatsDialog>
+        <h2 mat-dialog-title tabindex="-1" class="outline-none">VIP lounge</h2>
+        <mat-dialog-content>
+          <app-seat-map
+            [viewOnly]="true"
+            [rows]="match.stadium.rows"
+            [seatsPerRow]="match.stadium.seatsPerRow"
+            [reserved]="seats.reserved"
+          />
+        </mat-dialog-content>
+        <mat-dialog-actions align="end">
+          <button matButton type="button" mat-dialog-close>Close</button>
+        </mat-dialog-actions>
+      </ng-template>
     } @else {
       <div role="alert" class="mt-6 rounded-lg bg-error-container p-4 text-on-error-container">
         The seats could not be loaded.
@@ -123,3 +155,6 @@
     Try again
   </button>
 }
+
+<!-- The seat selection opens from here, as a dialog. -->
+<router-outlet />

@@ -1,12 +1,11 @@
-<header class="border-b border-outline-variant bg-surface-container">
+<!-- The dark scheme switches every theme colour inside, including the buttons. -->
+<header
+  class="border-b border-outline-variant bg-surface/80 text-on-surface backdrop-blur-md scheme-dark"
+>
   <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-4 py-2">
-    <a
-      routerLink="/"
-      class="py-2 text-xl font-bold text-primary"
-      aria-label="Egyptian Premier League home"
-      (click)="closeMenu()"
-      >EPL 2027</a
-    >
+    <a routerLink="/" class="py-2" aria-label="Egyptian Premier League home" (click)="closeMenu()">
+      <app-logo />
+    </a>
 
     <button
       #menuButton
@@ -48,9 +47,9 @@
               routerLinkActive="bg-secondary-container font-medium text-on-secondary-container"
               [routerLinkActiveOptions]="{ exact: link.exact ?? false }"
               ariaCurrentWhenActive="page"
-              class="block rounded-full px-4 py-2 hover:bg-secondary-container hover:text-on-secondary-container"
+              class="flex items-center gap-2 rounded-full px-4 py-2 hover:bg-secondary-container hover:text-on-secondary-container"
               (click)="closeMenu()"
-              >{{ link.label }}</a
+              ><app-icon class="size-5" [name]="link.icon" />{{ link.label }}</a
             >
           </li>
         }
@@ -59,8 +58,16 @@
         @if (user(); as user) {
           <app-account-menu [user]="user" (loggedOut)="closeMenu()" />
         } @else {
-          <a matButton routerLink="/auth/login" (click)="closeMenu()">Log in</a>
-          <a matButton="filled" routerLink="/auth/register" (click)="closeMenu()">Register</a>
+          <a matButton routerLink="/auth/login" (click)="closeMenu()"
+            ><span class="flex items-center gap-2"
+              ><app-icon class="size-5" name="login" />Log in</span
+            ></a
+          >
+          <a matButton="filled" routerLink="/auth/register" (click)="closeMenu()"
+            ><span class="flex items-center gap-2"
+              ><app-icon class="size-5" name="register" />Register</span
+            ></a
+          >
         }
       </div>
     </nav>

@@ -18,28 +18,28 @@
   @for (section of sections; track section.title) {
     <section class="mt-6">
       <h2 class="text-2xl font-bold">{{ section.title }}</h2>
-      <ul class="mt-4 grid gap-4 md:grid-cols-2">
+      <!-- Narrow like a real ticket, however few there are, with as many in a row as fit. -->
+      <ul class="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-6">
         @for (ticket of section.tickets; track ticket.reservation.id) {
           <li>
-            <mat-card appearance="outlined" class="h-full">
-              <mat-card-content>
-                <h3 class="text-lg font-medium">
-                  <a class="hover:underline" [routerLink]="['/matches', ticket.match.id]">
-                    {{ ticket.match.homeTeam.name }}
-                    <span class="font-normal text-on-surface-variant">vs</span>
-                    {{ ticket.match.awayTeam.name }}
-                  </a>
-                </h3>
-                <app-match-phase-badge [match]="ticket.match" />
-                <p class="mt-2">
-                  <time [attr.datetime]="ticket.match.kickoff">{{
-                    ticket.match.kickoff | cairoDate
-                  }}</time>
-                </p>
-                <p class="text-on-surface-variant">
-                  {{ ticket.match.stadium.name }}, {{ ticket.match.stadium.city }}
-                </p>
-                <dl class="mt-4 grid grid-cols-2 gap-4">
+            <app-ticket-paper class="mx-auto h-full max-w-xs text-center">
+              <app-match-crests class="mb-3 justify-center" [match]="ticket.match" />
+              <h3 class="text-lg font-medium">
+                {{ ticket.match.homeTeam.name }}
+                <span class="font-normal text-on-surface-variant">vs</span>
+                {{ ticket.match.awayTeam.name }}
+              </h3>
+              <app-match-phase-badge class="flex justify-center" [match]="ticket.match" />
+              <p class="mt-2">
+                <time [attr.datetime]="ticket.match.kickoff">{{
+                  ticket.match.kickoff | cairoDate
+                }}</time>
+              </p>
+              <p class="text-on-surface-variant">
+                {{ ticket.match.stadium.name }}, {{ ticket.match.stadium.city }}
+              </p>
+              <div stub>
+                <dl class="grid gap-2">
                   <div>
                     <dt class="text-sm text-on-surface-variant">Ticket number</dt>
                     <dd class="font-bold">{{ ticket.reservation.ticketNumber }}</dd>
@@ -49,12 +49,24 @@
                     <dd class="font-bold">{{ ticket.reservation.seats.join(', ') }}</dd>
                   </div>
                 </dl>
+                <a
+                  matButton="tonal"
+                  class="mt-4 w-full"
+                  [routerLink]="['/matches', ticket.match.id]"
+                  [attr.aria-label]="
+                    'View match: ' +
+                    ticket.match.homeTeam.name +
+                    ' vs ' +
+                    ticket.match.awayTeam.name
+                  "
+                  >View match</a
+                >
                 @if (ticket.canCancel) {
                   <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
                   <button
                     matButton="outlined"
                     type="button"
-                    class="mt-4"
+                    class="mt-2 w-full"
                     [attr.aria-label]="'Cancel reservation ' + ticket.reservation.ticketNumber"
                     [disabled]="cancellingId() !== undefined"
                     disabledInteractive
@@ -67,12 +79,12 @@
                     }}
                   </button>
                 } @else if (!section.past) {
-                  <p class="mt-4 text-sm text-on-surface-variant">
+                  <p class="mt-3 text-sm text-on-surface-variant">
                     Too late to cancel: it is less than 72 hours before kick-off.
                   </p>
                 }
-              </mat-card-content>
-            </mat-card>
+              </div>
+            </app-ticket-paper>
           </li>
         }
       </ul>

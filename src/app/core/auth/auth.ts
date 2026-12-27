@@ -38,7 +38,7 @@ export class Auth {
     );
   }
 
-  /** Shows a changed name at once. Call it after the user saves their profile. */
+  /** Shows a changed name or photo at once. Call it after the user saves their profile. */
   updateUser(user: User): void {
     const session = this.session();
     if (session?.user.id !== user.id) return;

@@ -1,14 +1,33 @@
 <div class="flex min-h-dvh flex-col">
-  <button
-    type="button"
-    class="sr-only focus:not-sr-only focus:bg-primary focus:p-3 focus:text-on-primary"
-    (click)="main.focus()"
+  @if (!standalone()) {
+    <button
+      type="button"
+      class="sr-only focus:not-sr-only focus:bg-primary focus:p-3 focus:text-on-primary"
+      (click)="main.focus()"
+    >
+      Skip to content
+    </button>
+    <app-header />
+  }
+  <main
+    #main
+    tabindex="-1"
+    class="w-full flex-1 outline-none"
+    [class]="standalone() ? '' : 'mx-auto max-w-6xl px-2 py-4 sm:px-4 sm:py-8'"
   >
-    Skip to content
-  </button>
-  <app-header />
-  <main #main tabindex="-1" class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 outline-none">
-    <router-outlet />
+    <!-- Dark glass over the stadium. The scrim keeps light text readable over its floodlights. -->
+    <div
+      [class]="
+        standalone()
+          ? ''
+          : 'rounded-3xl border border-on-surface/15 bg-scrim/45 p-4 text-on-surface shadow-2xl backdrop-blur-xl scheme-dark sm:p-8'
+      "
+    >
+      <!-- One outlet for both layouts: a second one would create the page again. -->
+      <router-outlet />
+    </div>
   </main>
-  <app-footer />
+  @if (!standalone()) {
+    <app-footer />
+  }
 </div>

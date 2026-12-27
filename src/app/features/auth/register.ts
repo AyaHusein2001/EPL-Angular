@@ -11,12 +11,14 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { Gender, Registration, RegistrationRole } from '@shared/models/user.model';
+import { provideIsoDates, yesterday } from '@shared/dates/iso-dates';
 import { GOVERNORATES } from '@shared/validators/account-rules';
 import {
   emailFormat,
@@ -25,6 +27,8 @@ import {
   sameAs,
   strongPassword,
 } from '@shared/validators/account-validators';
+import { Icon } from '@shared/ui/icon';
+import { AuthFrame } from './auth-frame';
 import { RegistrationApi } from './registration-api';
 
 const REQUIRED_TEXT = [Validators.required, notBlank];
@@ -32,7 +36,10 @@ const REQUIRED_TEXT = [Validators.required, notBlank];
 @Component({
   selector: 'app-register',
   imports: [
+    Icon,
+    AuthFrame,
     MatButton,
+    MatDatepickerModule,
     MatFormFieldModule,
     MatInput,
     MatSelectModule,
@@ -40,6 +47,7 @@ const REQUIRED_TEXT = [Validators.required, notBlank];
     RouterLink,
   ],
   templateUrl: './register.html',
+  providers: [provideIsoDates()],
 })
 export class Register {
   private readonly api = inject(RegistrationApi);
@@ -48,6 +56,7 @@ export class Register {
   private readonly successHeading = viewChild<ElementRef<HTMLElement>>('successHeading');
 
   protected readonly governorates = GOVERNORATES;
+  protected readonly yesterday = yesterday();
   protected readonly form = inject(NonNullableFormBuilder).group({
     username: ['', REQUIRED_TEXT],
     email: ['', [...REQUIRED_TEXT, emailFormat]],

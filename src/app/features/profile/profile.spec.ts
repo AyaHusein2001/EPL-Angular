@@ -71,7 +71,7 @@ describe('Profile', () => {
         { provide: UserApi, useValue: { get, update } },
         {
           provide: Auth,
-          useValue: { user: signal({ id: 3 }), isLoggedIn: signal(true), updateUser },
+          useValue: { user: signal(SALMA), isLoggedIn: signal(true), updateUser },
         },
         { provide: MatSnackBar, useValue: { open: showMessage } },
       ],
@@ -110,7 +110,7 @@ describe('Profile', () => {
       Email: 'fan1@example.com',
       'First name': 'Salma',
       'Last name': 'Adel',
-      'Birth date': '1999-06-04',
+      'Birth date': '04/06/1999',
       'Address (optional)': '5 Corniche Road',
     };
     for (const [label, value] of Object.entries(values)) {
@@ -128,7 +128,7 @@ describe('Profile', () => {
     await open();
     await type('First name', 'Sara');
     await type('Last name', 'Nabil');
-    await type('Birth date', '1998-01-02');
+    await type('Birth date', '02/01/1998');
     await (await select('Gender')).clickOptions({ text: 'Male' });
     await (await select('City')).clickOptions({ text: 'Giza' });
     await type('Address (optional)', ' ');
@@ -153,7 +153,7 @@ describe('Profile', () => {
     ['First name', '  ', 'Enter your first name.'],
     ['Last name', '', 'Enter your last name.'],
     ['Birth date', '', 'Enter your full birth date.'],
-    ['Birth date', '2999-01-01', 'Enter a birth date in the past.'],
+    ['Birth date', '01/01/2999', 'Enter a birth date in the past.'],
   ])('should refuse the %s "%s"', async (label, value, message) => {
     await open();
     await type(label, value);
@@ -218,7 +218,7 @@ describe('Profile', () => {
     refuse(400, { message: 'city must be an Egyptian governorate.' });
     await open();
     await click('Save changes');
-    expect(page.querySelector('[role=alert]')!.textContent).toContain('city must be');
+    expect(page.querySelector('form [role=alert]')!.textContent).toContain('city must be');
     expect(updateUser).not.toHaveBeenCalled();
   });
 

@@ -9,11 +9,13 @@ import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { idFromUrl } from '@shared/id-from-url';
 import { CairoDate } from '@shared/pipes/cairo-date';
+import { MatchCrests } from '@shared/ui/match-crests';
+import { TicketPaper } from './ticket-paper';
 
 /** Shows the ticket after a payment. It has its own URL, so a refresh does not pay again. */
 @Component({
   selector: 'app-confirmation',
-  imports: [CairoDate, MatButton, MatProgressSpinner, RouterLink],
+  imports: [MatchCrests, CairoDate, MatButton, MatProgressSpinner, RouterLink, TicketPaper],
   templateUrl: './confirmation.html',
 })
 export class Confirmation {

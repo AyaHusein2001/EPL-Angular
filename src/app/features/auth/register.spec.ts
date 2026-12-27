@@ -18,7 +18,7 @@ const TEXT = {
   'Confirm password': 'Secret2027',
   'First name': 'Nour',
   'Last name': 'Samy',
-  'Birth date': '2000-01-31',
+  'Birth date': '31/01/2000',
 };
 const CHOICES = { Gender: 'Female', City: 'Cairo', 'Register as': 'Fan' };
 
@@ -61,7 +61,7 @@ describe('Register', () => {
     for (const [label, value] of Object.entries(TEXT)) await type(label, value);
     for (const [label, text] of Object.entries(CHOICES)) await choose(label, text);
   }
-  const button = () => loader.getHarness(MatButtonHarness);
+  const button = () => loader.getHarness(MatButtonHarness.with({ selector: '[type=submit]' }));
   const submit = async () => (await button()).click();
 
   it('should require every field except address', async () => {
@@ -91,7 +91,7 @@ describe('Register', () => {
       'secret',
       'Use 8 or more characters, with a small letter, a capital and a number.',
     ],
-    ['Birth date', '2999-01-01', 'Enter a birth date in the past.'],
+    ['Birth date', '01/01/2999', 'Enter a birth date in the past.'],
     ['First name', '   ', 'Enter your first name.'],
   ])('should reject the %s "%s"', async (label, value, message) => {
     await type(label, value);

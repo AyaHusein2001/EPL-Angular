@@ -12,6 +12,8 @@ export const routes: Routes = [
   {
     path: 'auth',
     canActivateChild: [guestGuard],
+    // Fills the window, without the header, panel and footer (see App).
+    data: { standalone: true },
     loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
   },
   {

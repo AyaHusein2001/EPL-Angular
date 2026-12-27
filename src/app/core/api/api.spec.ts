@@ -88,6 +88,19 @@ describe('data services', () => {
     expect((await updated).firstName).toBe('Nour');
   });
 
+  it('should save and remove a photo', async () => {
+    const photo = 'data:image/png;base64,AAAA';
+    const saved = firstValueFrom(TestBed.inject(UserApi).setPhoto(5, photo));
+    const call = http.expectOne({ method: 'PUT', url: `${API}/users/5/photo` });
+    expect(call.request.body).toEqual({ photo });
+    call.flush({ id: 5, photo });
+    expect((await saved).photo).toBe(photo);
+
+    const removed = firstValueFrom(TestBed.inject(UserApi).removePhoto(5));
+    respond('DELETE', '/users/5/photo', { id: 5 });
+    expect((await removed).photo).toBeUndefined();
+  });
+
   it('should remove a user', () => {
     const removed = vi.fn();
     TestBed.inject(UserApi).remove(5).subscribe({ complete: removed });

@@ -17,7 +17,7 @@ paths:
 - Read an id from the URL with `idFromUrl` from `@shared/id-from-url`. A bad id and a 404 show the same not-found message.
 - When saving, disable submit while the request runs and show the server's message for 400, 404 and 409.
 - Forms that can lose work implement `HasUnsavedChanges`, use `unsavedChangesGuard`, and handle `beforeunload`.
-- Reuse what is in `shared/ui`: `MatchCard`, `MatchPhaseBadge`, `SeatMap`, `ConfirmDialog`. They take inputs and make no HTTP calls.
+- Reuse what is in `shared/ui`: `MatchRow`, `MatchPhaseBadge`, `SeatMap`, `ConfirmDialog`. They take inputs and make no HTTP calls.
 - The shell provides `<main>` and the page container, so a page starts with its `<h1>`.
 - Import between folders with `@core/`, `@shared/` and `@features/`; use relative paths inside a feature.
 - Comments explain why, not what.

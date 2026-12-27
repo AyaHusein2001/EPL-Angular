@@ -68,11 +68,11 @@ describe('Confirmation', () => {
       [...item.children].map((part) => part.textContent!.trim()),
     );
     expect(details).toEqual([
-      ['Ticket number', 'EPL-0123456789'],
       ['Match', 'Al Ahly vs Zamalek'],
-      ['Seats', 'B9, B10'],
       ['Date and time (Cairo)', expect.stringMatching(/10 May 2027.*20:00/)],
       ['Stadium', 'Suez Stadium, Suez'],
+      ['Ticket number', 'EPL-0123456789'],
+      ['Seats', 'B9, B10'],
     ]);
   });
 

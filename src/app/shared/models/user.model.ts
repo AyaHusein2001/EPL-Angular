@@ -21,6 +21,8 @@ export interface User {
   email: string;
   role: Role;
   status: UserStatus;
+  /** A small picture as a `data:` address. */
+  photo?: string;
 }
 
 /** The details a person can change after registering. */
@@ -36,7 +38,7 @@ export interface ProfileInput extends PersonalData {
 }
 
 /** What a person sends to register. */
-export interface Registration extends Omit<User, 'id' | 'role' | 'status'> {
+export interface Registration extends Omit<User, 'id' | 'role' | 'status' | 'photo'> {
   password: string;
   role: RegistrationRole;
 }

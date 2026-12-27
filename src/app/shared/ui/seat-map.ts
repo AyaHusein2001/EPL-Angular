@@ -4,10 +4,10 @@ import { rowLetter, seatLabel } from '@shared/models/seat';
 
 type SeatStatus = 'vacant' | 'reserved' | 'selected';
 
-const BOX_CLASSES: Record<SeatStatus, string> = {
-  vacant: 'border-outline bg-surface text-on-surface',
-  reserved: 'border-dashed border-outline bg-surface-container text-on-surface-variant',
-  selected: 'border-primary bg-primary text-on-primary',
+const SEAT_CLASSES: Record<SeatStatus, string> = {
+  vacant: 'fill-current text-primary',
+  reserved: 'fill-none text-outline',
+  selected: 'fill-current text-tertiary',
 };
 
 interface Position {
@@ -40,7 +40,7 @@ export class SeatMap {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   // The template's `status` is untyped, so any key is accepted.
-  protected readonly boxClasses: Record<string, string> = BOX_CLASSES;
+  protected readonly seatClasses: Record<string, string> = SEAT_CLASSES;
   protected readonly legend = computed<SeatStatus[]>(() =>
     this.viewOnly() ? ['vacant', 'reserved'] : ['vacant', 'reserved', 'selected'],
   );

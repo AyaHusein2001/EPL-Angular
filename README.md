@@ -56,6 +56,9 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - Read the signed-in user from the signals on `Auth` in `@core/auth/auth`. Nothing else should read or write the stored session.
 - Protect routes with `authGuard` (any signed-in user), `guestGuard` or `roleGuard`, which reads `data.roles`. Guards only shape the UI; the API enforces access.
 - Show the seats of a VIP lounge with `SeatMap` from `@shared/ui/seat-map`, with `viewOnly` or `[(selected)]`. Seats are labels such as `B12`; build them with `seatLabel` from `shared/models/seat.ts`.
+- Show a team's crest with `TeamCrest`, or both teams of a match with `MatchCrests`. Lists of matches use `MatchRow`. The picture is found by the team's name in `public/crests` (see `shared/models/team-crest.ts`), so a new team needs a file there. JSON Server serves `public` as well, so never give a folder there the name of an API route, such as `teams`. Show a user with `Avatar`: their photo, or their initials. Use `Icon` for line icons, such as those in the navigation (`nav-links.ts`).
+- For a date, use Material's date picker with `provideIsoDates()` from `@shared/dates/iso-dates` in the component's `providers`. The field shows `DD/MM/YYYY` and its value is a `YYYY-MM-DD` text, never a `Date`.
+- The seat selection at `/matches/:id/reserve` is a dialog over the match page. `ReserveDialog` opens it for as long as its route is active, so refresh, Back and links to it work. Do the same for any dialog that needs an address.
 - To ask before leaving a page with unsaved changes, add `unsavedChangesGuard` from `@core/guards/unsaved-changes` to the route's `canDeactivate`. For any other question, open `ConfirmDialog` from `@shared/ui/confirm-dialog`.
 - HTTP interceptors add the token and show a message for 401, 403, connection and server errors. Features handle only what is specific to them, such as 400, 404 and 409. Requests the user did not start, such as polls, set `BACKGROUND_REQUEST` so connection and server errors stay silent.
 - File names follow the current Angular style guide: `match-list.ts`, not `match-list.component.ts`.
@@ -91,6 +94,8 @@ Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are 
 
 `PUT /users/:id` changes your own first name, last name, birth date, gender, city and address, and returns the user. Send all of them; an address that is left out is removed. Username, email, role and status are ignored. To change the password, add `currentPassword` and `newPassword`. A wrong current password returns 400 with `"field": "currentPassword"`.
 
+`PUT /users/:id/photo` takes `{ "photo": "data:image/jpeg;base64,..." }`, a JPEG, PNG or WebP of up to 60 KB, and `DELETE /users/:id/photo` removes it. Both return the user. The app crops and shrinks the photo before sending it.
+
 `DELETE /users/:id` removes an account and returns 204. Its reservations for upcoming matches are deleted, which frees the seats; older ones are kept. Its token stops working at once. It returns 409 for your own account.
 
 `DELETE /reservations/:id` cancels the whole reservation and returns 204. It returns 409 less than 72 hours before kick-off.
@@ -104,7 +109,7 @@ Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are 
 | `POST /stadiums`                                    | Managers                               |
 | `GET /users`                                        | Administrators                         |
 | `GET /users/:id`                                    | Administrators, or the user themselves |
-| `PUT /users/:id`                                    | The user themselves                    |
+| `PUT /users/:id`, `PUT`/`DELETE /users/:id/photo`   | The user themselves                    |
 | `POST /users/:id/approval`, `DELETE /users/:id`     | Administrators                         |
 | `GET /reservations` (and `/:id`)                    | Fans, for their own reservations       |
 | `POST /reservations`, `DELETE /reservations/:id`    | Fans, for their own reservations       |
@@ -116,6 +121,7 @@ Login returns `{ token, user }`. Send the token as `Authorization: Bearer <token
 - **Angular Material** provides the controls: buttons, forms, dialogs, tables and snackbars.
 - **Tailwind CSS** handles layout and spacing. Do not use its classes to restyle the inside of a Material control; use Material's `overrides` mixins.
 - The theme is defined once in `src/styles.scss`. `src/tailwind.css` maps Tailwind names to it, so `bg-primary` and a Material button use the same colour. Tailwind's default colours, such as `bg-red-500`, are switched off.
+- Every page sits on a dark, blurred glass panel (`app.html`) over the stadium photo in `src/styles.scss`. Its scrim keeps text readable over the photo's bright spots, so do not make it lighter. Routes with `data: { standalone: true }`, such as login and registration, fill the window instead, without the header, panel and footer. The panel, header, footer and home banner add `scheme-dark`, which switches every theme colour inside them to its dark version. Cards and detail boxes switch back to white with `scheme-light`; add `text-on-surface` with either one, because text colour is inherited.
 - Pair each background with its `on-` text colour, such as `bg-primary-container text-on-primary-container`, to keep contrast at WCAG AA.
 - Keep the Tailwind import in the `.css` file. Tailwind v4 does not support Sass.
 
@@ -124,3 +130,11 @@ To change the league colours, regenerate the palette:
 ```bash
 npx ng generate @angular/material:theme-color --primary-color="#00693E" --tertiary-color="#8A6100" --directory=src/styles/ --is-scss=true
 ```
+
+## Pictures
+
+| Files                              | Source                                                                                                       | Licence                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| `public/images/stadium-night.webp` | [Jure Grm, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ma%C4%91unarodni_stadion_u_Kairu.jpg)  | CC0                                                            |
+| `public/images/stadium-day.webp`   | [Crosskimo, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Cairo_International_Stadium_2019.jpg) | Public domain                                                  |
+| `public/crests/*.webp`             | The clubs' articles on English Wikipedia                                                                     | Trademarks of the clubs, not free. For this demo project only. |

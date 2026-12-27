@@ -1,0 +1,43 @@
+import { afterNextRender, Component, DestroyRef, inject, ViewContainerRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ReserveSeats } from './reserve-seats';
+import { SEAT_DIALOG } from './seat-dialog';
+
+/**
+ * Shows the seat selection in a dialog over the match page, for as long as its route is open.
+ * It has a route so that a refresh, the Back button and links from the payment page still work.
+ */
+@Component({ selector: 'app-reserve-dialog', template: '' })
+export class ReserveDialog {
+  private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly viewContainerRef = inject(ViewContainerRef);
+
+  constructor() {
+    // Opened any earlier, while the router creates this component, it would stay empty at first
+    // and would not receive the focus.
+    afterNextRender(() => this.open());
+  }
+
+  private open(): void {
+    const dialog = this.dialog.open(ReserveSeats, {
+      ...SEAT_DIALOG,
+      // Gives the dialog this route, with the match id and the seats in the URL.
+      viewContainerRef: this.viewContainerRef,
+      // Leaving the route closes it. Otherwise "back" would close it and also navigate below.
+      closeOnNavigation: false,
+    });
+    dialog
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        // Replaces the dialog in the history, so "back" does not open it again.
+        void this.router.navigate(['..'], { relativeTo: this.route, replaceUrl: true });
+      });
+    this.destroyRef.onDestroy(() => dialog.close());
+  }
+}

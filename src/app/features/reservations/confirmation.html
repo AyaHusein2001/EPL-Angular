@@ -12,30 +12,37 @@
   <a matButton="filled" routerLink="/reservations">My reservations</a>
 } @else if (ticket(); as ticket) {
   <p class="mt-2 text-on-surface-variant">Your seats are reserved. Enjoy the match!</p>
-  <dl class="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-    <div class="sm:col-span-2">
-      <dt class="text-sm text-on-surface-variant">Ticket number</dt>
-      <dd class="text-2xl font-bold">{{ ticket.reservation.ticketNumber }}</dd>
-    </div>
-    <div>
-      <dt class="text-sm text-on-surface-variant">Match</dt>
-      <dd>{{ ticket.match.homeTeam.name }} vs {{ ticket.match.awayTeam.name }}</dd>
-    </div>
-    <div>
-      <dt class="text-sm text-on-surface-variant">Seats</dt>
-      <dd>{{ ticket.reservation.seats.join(', ') }}</dd>
-    </div>
-    <div>
-      <dt class="text-sm text-on-surface-variant">Date and time (Cairo)</dt>
-      <dd>
-        <time [attr.datetime]="ticket.match.kickoff">{{ ticket.match.kickoff | cairoDate }}</time>
-      </dd>
-    </div>
-    <div>
-      <dt class="text-sm text-on-surface-variant">Stadium</dt>
-      <dd>{{ ticket.match.stadium.name }}, {{ ticket.match.stadium.city }}</dd>
-    </div>
-  </dl>
+  <app-ticket-paper class="mt-6 max-w-xs text-center">
+    <app-match-crests class="justify-center" crestClass="size-20" [match]="ticket.match" />
+    <dl class="mt-6 grid gap-y-4">
+      <div>
+        <dt class="text-sm text-on-surface-variant">Match</dt>
+        <dd class="text-lg font-medium">
+          {{ ticket.match.homeTeam.name }} vs {{ ticket.match.awayTeam.name }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-sm text-on-surface-variant">Date and time (Cairo)</dt>
+        <dd>
+          <time [attr.datetime]="ticket.match.kickoff">{{ ticket.match.kickoff | cairoDate }}</time>
+        </dd>
+      </div>
+      <div>
+        <dt class="text-sm text-on-surface-variant">Stadium</dt>
+        <dd>{{ ticket.match.stadium.name }}, {{ ticket.match.stadium.city }}</dd>
+      </div>
+    </dl>
+    <dl stub class="grid gap-y-4">
+      <div>
+        <dt class="text-sm text-on-surface-variant">Ticket number</dt>
+        <dd class="text-2xl font-bold">{{ ticket.reservation.ticketNumber }}</dd>
+      </div>
+      <div>
+        <dt class="text-sm text-on-surface-variant">Seats</dt>
+        <dd class="text-2xl font-bold">{{ ticket.reservation.seats.join(', ') }}</dd>
+      </div>
+    </dl>
+  </app-ticket-paper>
   <div class="mt-8 flex flex-wrap gap-3">
     <a matButton="filled" routerLink="/reservations">My reservations</a>
     <a matButton routerLink="/matches">See all matches</a>
