@@ -16,16 +16,20 @@ afterEach(() => localStorage.clear());
 
 describe('App', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: appConfig.providers });
+    TestBed.configureTestingModule({
+      providers: [...appConfig.providers, provideHttpClientTesting()],
+    });
   });
 
   it('should show the page between the header and the footer', async () => {
     const fixture = TestBed.createComponent(App);
     await TestBed.inject(Router).navigateByUrl('/');
-    await fixture.whenStable();
     const page: HTMLElement = fixture.nativeElement;
+    // The home page is still waiting for its matches, so the app does not become stable here.
+    await vi.waitFor(() =>
+      expect(page.querySelector('main h1')?.textContent).toContain('Egyptian Premier League'),
+    );
     expect(page.querySelector('header')).toBeTruthy();
-    expect(page.querySelector('main h1')?.textContent).toContain('Egyptian Premier League');
     expect(page.querySelector('footer')).toBeTruthy();
   });
 });
@@ -50,7 +54,9 @@ describe('app configuration', () => {
 
 describe('routes', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: appConfig.providers });
+    TestBed.configureTestingModule({
+      providers: [...appConfig.providers, provideHttpClientTesting()],
+    });
   });
 
   it.each<[string, string, Role | 'guest']>([
