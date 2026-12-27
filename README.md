@@ -23,6 +23,13 @@ npm start            # app at http://localhost:4200, in a second terminal
 | `npm run format`       | Format with Prettier                |
 | `npm run format:check` | Check formatting only               |
 
+## Git hooks
+
+`npm install` sets up [Husky](https://typicode.github.io/husky/), which runs checks for you:
+
+- **On commit:** ESLint and Prettier fix the staged files. The commit stops if a problem cannot be fixed.
+- **On push:** all tests and a production build must pass.
+
 ## Project structure
 
 ```text
