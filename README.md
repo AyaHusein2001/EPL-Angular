@@ -38,7 +38,8 @@ server/          Local API: JSON Server with JWT login, and its seed data
 
 - Imports go one way: `features` → `core` → `shared`. Features do not import each other. ESLint enforces this.
 - Use the `@core/*`, `@shared/*` and `@features/*` aliases between folders, and relative paths inside a feature.
-- Load feature pages lazily from the routes.
+- Each feature has a `<feature>.routes.ts` file, lazy loaded from `app.routes.ts`. Give every page route a `title`; the app name is added to it automatically.
+- The app shell supplies the page container and the `<main>` element, so pages start with an `<h1>`.
 - Inject `API_URL` from `@core/config/api-url` for the API address. Do not import the environment files in features.
 - File names follow the current Angular style guide: `match-list.ts`, not `match-list.component.ts`.
 

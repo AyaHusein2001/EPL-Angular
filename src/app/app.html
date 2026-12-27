@@ -1,1 +1,14 @@
-<router-outlet />
+<div class="flex min-h-dvh flex-col">
+  <button
+    type="button"
+    class="sr-only focus:not-sr-only focus:bg-primary focus:p-3 focus:text-on-primary"
+    (click)="main.focus()"
+  >
+    Skip to content
+  </button>
+  <app-header />
+  <main #main tabindex="-1" class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 outline-none">
+    <router-outlet />
+  </main>
+  <app-footer />
+</div>

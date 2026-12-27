@@ -1,17 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { MatButton } from '@angular/material/button';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-home',
-  imports: [MatButton],
+  imports: [MatButton, RouterLink],
   templateUrl: './home.html',
 })
-export class Home {
-  private readonly snackBar = inject(MatSnackBar);
-
-  // Replaced by a link to the match list in EPL-14.
-  protected browseMatches(): void {
-    this.snackBar.open('The match list is coming soon.', 'Close', { duration: 5000 });
-  }
-}
+export class Home {}
