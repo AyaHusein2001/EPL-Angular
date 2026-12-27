@@ -1,7 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { HarnessLoader } from '@angular/cdk/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MatDialogHarness } from '@angular/material/dialog/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
@@ -43,6 +46,8 @@ const MATCHES = [
 describe('MyReservations', () => {
   const matches = vi.fn<MatchApi['list']>();
   const reservations = vi.fn<ReservationApi['list']>();
+  const cancel = vi.fn<ReservationApi['cancel']>();
+  const showMessage = vi.fn();
   let fixture: ComponentFixture<MyReservations>;
   let page: HTMLElement;
 
@@ -51,11 +56,14 @@ describe('MyReservations', () => {
     vi.setSystemTime('2027-05-10T17:00:00Z');
     matches.mockReset().mockReturnValue(of(MATCHES));
     reservations.mockReset().mockReturnValue(of([]));
+    cancel.mockReset().mockReturnValue(of(undefined));
+    showMessage.mockReset();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: MatchApi, useValue: { list: matches } },
-        { provide: ReservationApi, useValue: { list: reservations } },
+        { provide: ReservationApi, useValue: { list: reservations, cancel } },
+        { provide: MatSnackBar, useValue: { open: showMessage } },
       ],
     });
   });
@@ -132,12 +140,121 @@ describe('MyReservations', () => {
   it('should show a failure and load again on request', async () => {
     reservations.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     await open();
-    expect(page.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
+    expect(page.textContent).toContain('could not be loaded');
     expect(page.textContent).not.toContain('no reservations');
     reservations.mockReturnValue(of([reservation(1, 5)]));
     const loader = TestbedHarnessEnvironment.loader(fixture);
     await (await loader.getHarness(MatButtonHarness.with({ text: 'Try again' }))).click();
-    expect(page.querySelector('[role=alert]')).toBeNull();
+    expect(page.textContent).not.toContain('could not be loaded');
     expect(sections()).toEqual([['Upcoming', 'EPL-1']]);
+  });
+
+  describe('cancelling', () => {
+    let root: HarnessLoader;
+    const cancelButtons = () => root.getAllHarnesses(MatButtonHarness.with({ ancestor: 'li' }));
+    const dialog = () => root.getHarness(MatDialogHarness);
+    const dialogs = () => root.getAllHarnesses(MatDialogHarness);
+    const alert = () => page.querySelector('[role=alert]')!.textContent!.trim();
+    async function answer(label: string): Promise<void> {
+      await (await (await dialog()).getHarness(MatButtonHarness.with({ text: label }))).click();
+      // The dialog reports the answer only after its closing animation.
+      await vi.waitFor(async () => expect(await dialogs()).toEqual([]));
+      await fixture.whenStable();
+    }
+    async function openWith(...list: Reservation[]): Promise<void> {
+      reservations.mockReturnValue(of(list));
+      await open();
+      document.body.append(page);
+      root = TestbedHarnessEnvironment.documentRootLoader(fixture);
+    }
+    afterEach(() => page.remove());
+
+    it('should offer it until 72 hours before kick-off, and then say why not', async () => {
+      const start = Date.now();
+      const hours = 60 * 60 * 1000;
+      matches.mockReturnValue(
+        of([
+          match(1, new Date(start + 72 * hours).toISOString()),
+          match(2, new Date(start + 72 * hours - 1).toISOString()),
+          match(3, new Date(start - 1).toISOString()),
+          match(4, new Date(start - 3 * hours).toISOString()),
+        ]),
+      );
+      await openWith(...[1, 2, 3, 4].map((id) => reservation(id, id)));
+      const cards = [...page.querySelectorAll('li')].map((card) => [
+        text(card.querySelector('dd')!),
+        !!card.querySelector('button'),
+        card.textContent!.includes('Too late to cancel: it is less than 72 hours'),
+      ]);
+      expect(cards).toEqual([
+        ['EPL-3', false, true],
+        ['EPL-2', false, true],
+        ['EPL-1', true, false],
+        ['EPL-4', false, false], // Past: nothing to explain
+      ]);
+    });
+
+    it('should ask first, naming the match and the seats', async () => {
+      await openWith(reservation(1, 4, ['B9', 'B10']));
+      await (await cancelButtons())[0].click();
+      const message = await (await dialog()).getText();
+      expect(message).toContain('Al Ahly vs Rival 4');
+      expect(message).toContain('seats B9, B10');
+      expect(cancel).not.toHaveBeenCalled();
+      await answer('Keep reservation');
+      expect(cancel).not.toHaveBeenCalled();
+      expect(sections()).toEqual([['Upcoming', 'EPL-1']]);
+    });
+
+    it('should cancel the chosen reservation, refresh the list and say so', async () => {
+      await openWith(reservation(1, 4), reservation(2, 4, ['A2']));
+      await (await cancelButtons())[1].click();
+      reservations.mockReturnValue(of([reservation(1, 4)]));
+      await answer('Cancel reservation');
+      expect(cancel).toHaveBeenCalledExactlyOnceWith(2);
+      expect(sections()).toEqual([['Upcoming', 'EPL-1']]);
+      expect(showMessage.mock.calls[0][0]).toBe('Reservation EPL-2 was cancelled.');
+      expect(document.activeElement).toBe(page.querySelector('h1'));
+    });
+
+    it('should not start twice', async () => {
+      const response = new Subject<void>();
+      cancel.mockReturnValue(response);
+      await openWith(reservation(1, 4), reservation(2, 4));
+      await (await cancelButtons())[0].click();
+      await answer('Cancel reservation');
+      const [first, second] = await cancelButtons();
+      expect(await first.getText()).toBe('Cancelling…');
+      expect(await second.isDisabled()).toBe(true);
+      page.querySelectorAll<HTMLElement>('li button').forEach((button) => button.click());
+      expect(await dialogs()).toEqual([]);
+      expect(cancel).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      [409, { message: 'Too close to kick-off.' }, 'Too close to kick-off.'],
+      [404, { message: 'Not found.' }, 'no longer exists'],
+    ])('should show a %i from the server and refresh the list', async (status, error, expected) => {
+      cancel.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error })));
+      await openWith(reservation(1, 4));
+      await (await cancelButtons())[0].click();
+      reservations.mockReturnValue(of([reservation(3, 4)]));
+      await answer('Cancel reservation');
+      expect(alert()).toContain(expected);
+      expect(sections()).toEqual([['Upcoming', 'EPL-3']]);
+      expect(showMessage).not.toHaveBeenCalled();
+      // The next try starts clean.
+      await (await cancelButtons())[0].click();
+      expect(alert()).toBe('');
+    });
+
+    it('should keep the list and allow another try after a connection error', async () => {
+      cancel.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      await openWith(reservation(1, 4));
+      await (await cancelButtons())[0].click();
+      await answer('Cancel reservation');
+      expect(reservations).toHaveBeenCalledOnce();
+      expect(await (await cancelButtons())[0].isDisabled()).toBe(false);
+    });
   });
 });

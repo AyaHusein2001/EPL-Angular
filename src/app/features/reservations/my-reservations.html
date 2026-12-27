@@ -1,5 +1,11 @@
 <h1 #title tabindex="-1" class="text-3xl font-bold">My reservations</h1>
 
+<div role="alert">
+  @if (error()) {
+    <p class="mt-6 rounded-lg bg-error-container p-4 text-on-error-container">{{ error() }}</p>
+  }
+</div>
+
 @if (request.isLoading()) {
   <div role="status" class="mt-6 flex items-center gap-3">
     <mat-progress-spinner mode="indeterminate" diameter="24" aria-hidden="true" />
@@ -43,6 +49,28 @@
                     <dd class="font-bold">{{ ticket.reservation.seats.join(', ') }}</dd>
                   </div>
                 </dl>
+                @if (ticket.canCancel) {
+                  <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
+                  <button
+                    matButton="outlined"
+                    type="button"
+                    class="mt-4"
+                    [attr.aria-label]="'Cancel reservation ' + ticket.reservation.ticketNumber"
+                    [disabled]="cancellingId() !== undefined"
+                    disabledInteractive
+                    (click)="cancel(ticket)"
+                  >
+                    {{
+                      cancellingId() === ticket.reservation.id
+                        ? 'Cancelling…'
+                        : 'Cancel reservation'
+                    }}
+                  </button>
+                } @else if (!section.past) {
+                  <p class="mt-4 text-sm text-on-surface-variant">
+                    Too late to cancel: it is less than 72 hours before kick-off.
+                  </p>
+                }
               </mat-card-content>
             </mat-card>
           </li>
@@ -58,7 +86,5 @@
     Your reservations could not be loaded.
   </div>
   <!-- The button disappears while loading, so move focus somewhere that stays. -->
-  <button matButton="outlined" type="button" class="mt-4" (click)="request.reload(); title.focus()">
-    Try again
-  </button>
+  <button matButton="outlined" type="button" class="mt-4" (click)="refresh()">Try again</button>
 }

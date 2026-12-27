@@ -48,7 +48,7 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - Each feature has a `<feature>.routes.ts` file, lazy loaded from `app.routes.ts`. Give every page route a `title`; the app name is added to it automatically.
 - The app shell supplies the page container and the `<main>` element, so pages start with an `<h1>`.
 - Inject `API_URL` from `@core/config/api-url` for the API address. Do not import the environment files in features.
-- Read and write matches, teams and stadiums through `MatchApi`, `TeamApi` and `StadiumApi` in `@core/api`. Match reads already include the teams and the stadium. `ReservationApi` reads and creates the fan's own reservations. `LiveSeats` follows the reserved seats of a match while a page is open. Components never call `HttpClient`.
+- Read and write matches, teams and stadiums through `MatchApi`, `TeamApi` and `StadiumApi` in `@core/api`. Match reads already include the teams and the stadium. `ReservationApi` reads, creates and cancels the fan's own reservations. `LiveSeats` follows the reserved seats of a match while a page is open. Components never call `HttpClient`.
 - Rules for personal data (password strength, email, birth date, governorates) are in `shared/validators/account-rules.ts`, which the forms and the API both use.
 - Rules for matches (future kick-off, three different officials) are in `shared/validators/match-rules.ts`, also used by both.
 - Rules for stadiums (at most 20 rows of 30 seats) are in `shared/validators/stadium-rules.ts`, also used by both.

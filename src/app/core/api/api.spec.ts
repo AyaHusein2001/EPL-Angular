@@ -63,6 +63,15 @@ describe('data services', () => {
     expect(await result).toEqual([reservation]);
   });
 
+  it('should cancel a reservation', () => {
+    const cancelled = vi.fn();
+    TestBed.inject(ReservationApi).cancel(5).subscribe({ complete: cancelled });
+    http
+      .expectOne({ method: 'DELETE', url: `${API}/reservations/5` })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+
   it('should read one reservation and create another', async () => {
     const reservation = { id: 5, matchId: 7, seats: ['A1'] };
     const one = firstValueFrom(TestBed.inject(ReservationApi).get(5));

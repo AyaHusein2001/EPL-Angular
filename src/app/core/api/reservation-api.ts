@@ -23,4 +23,9 @@ export class ReservationApi {
   create(reservation: ReservationInput): Observable<Reservation> {
     return this.http.post<Reservation>(this.url, reservation);
   }
+
+  /** Cancels the whole reservation. Fails with 409 when it is too close to kick-off. */
+  cancel(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}`);
+  }
 }
