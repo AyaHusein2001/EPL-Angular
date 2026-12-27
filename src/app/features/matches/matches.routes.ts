@@ -35,6 +35,14 @@ export const MATCHES_ROUTES: Routes = [
     title: 'Reserve seats',
     canActivate: [roleGuard],
     data: { roles: ['fan'] satisfies Role[] },
+    loadComponent: () => import('./reserve-seats').then((m) => m.ReserveSeats),
+  },
+  {
+    // Receives the chosen seats as `?seats=B7,B8`.
+    path: ':id/payment',
+    title: 'Payment',
+    canActivate: [roleGuard],
+    data: { roles: ['fan'] satisfies Role[] },
     component: ComingSoon,
   },
 ];

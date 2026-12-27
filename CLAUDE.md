@@ -17,7 +17,7 @@ Match reservation system for the 2027 Egyptian Premier League: Angular 22 app in
 - Session state lives in `Auth` (`core/auth/auth.ts`). Nothing else reads the token or the storage.
 - The interceptors already handle 401, 403, network and 5xx errors. Features handle 400, 404 and 409.
 - Data models in `src/app/shared/models` and rules in `src/app/shared/validators/*-rules.ts` are shared with the server. Change them in one place, and use them in both the form and the API.
-- Matches, teams and stadiums are read and written through the services in `core/api`. The API does not join records; `MatchApi` adds the teams and stadium.
+- Matches, teams, stadiums and reservations are read and written through the services in `core/api`. The API does not join records; `MatchApi` adds the teams and stadium.
 - A match is `upcoming`, `in progress` or `finished` according to `matchPhase`. Use it instead of comparing the kick-off with the current time yourself.
 
 ## Easy to get wrong

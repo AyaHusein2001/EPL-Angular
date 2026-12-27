@@ -7,6 +7,7 @@ import { Match, MatchInput } from '@shared/models/match.model';
 import { Stadium, StadiumInput } from '@shared/models/stadium.model';
 import { Team } from '@shared/models/team.model';
 import { MatchApi } from './match-api';
+import { ReservationApi } from './reservation-api';
 import { StadiumApi } from './stadium-api';
 import { TeamApi } from './team-api';
 
@@ -54,6 +55,13 @@ describe('data services', () => {
     respond('GET', '/teams', TEAMS);
     respond('GET', '/stadiums', STADIUMS);
   }
+
+  it("should read the fan's reservations", async () => {
+    const reservation = { id: 1, ticketNumber: 'EPL-1', userId: 3, matchId: 7, seats: ['A1'] };
+    const result = firstValueFrom(TestBed.inject(ReservationApi).list());
+    respond('GET', '/reservations', [reservation]);
+    expect(await result).toEqual([reservation]);
+  });
 
   describe('MatchApi', () => {
     it('should list matches with their teams and stadium', async () => {

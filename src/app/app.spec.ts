@@ -69,6 +69,7 @@ describe('routes', () => {
     ['/matches/1', 'Match details', 'guest'],
     ['/matches/1/edit', 'Edit match', 'manager'],
     ['/matches/1/reserve', 'Reserve seats', 'fan'],
+    ['/matches/1/payment', 'Payment', 'fan'],
     ['/stadiums', 'Stadiums', 'manager'],
     ['/reservations', 'My reservations', 'fan'],
     ['/profile', 'Profile', 'fan'],
@@ -83,7 +84,18 @@ describe('routes', () => {
 
   it.each<[Role | 'guest', string[]]>([
     ['guest', ['/', '/matches', '/matches/1', '/auth/login', '/auth/register']],
-    ['fan', ['/', '/matches', '/matches/1', '/matches/1/reserve', '/reservations', '/profile']],
+    [
+      'fan',
+      [
+        '/',
+        '/matches',
+        '/matches/1',
+        '/matches/1/reserve',
+        '/matches/1/payment',
+        '/reservations',
+        '/profile',
+      ],
+    ],
     [
       'manager',
       ['/', '/matches', '/matches/new', '/matches/1', '/matches/1/edit', '/stadiums', '/profile'],
@@ -101,6 +113,7 @@ describe('routes', () => {
       '/matches/1',
       '/matches/1/edit',
       '/matches/1/reserve',
+      '/matches/1/payment',
       '/stadiums',
       '/reservations',
       '/admin',
