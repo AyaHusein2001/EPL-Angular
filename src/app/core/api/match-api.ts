@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { forkJoin, map, Observable } from 'rxjs';
 import { API_URL } from '@core/config/api-url';
+import { BACKGROUND_REQUEST } from '@core/interceptors/background-request';
 import { Match, MatchDetails, MatchInput } from '@shared/models/match.model';
 import { Stadium } from '@shared/models/stadium.model';
 import { Team } from '@shared/models/team.model';
@@ -41,9 +42,11 @@ export class MatchApi {
     ]).pipe(map(([match, teams, stadiums]) => withDetails(match, teams, stadiums)));
   }
 
-  /** The labels of the reserved seats, such as `B12`. */
-  reservedSeats(id: number): Observable<string[]> {
-    return this.http.get<string[]>(`${this.url}/${id}/seats`);
+  /** The labels of the reserved seats, such as `B12`. Use `LiveSeats` to follow them. */
+  reservedSeats(id: number, { background = false } = {}): Observable<string[]> {
+    return this.http.get<string[]>(`${this.url}/${id}/seats`, {
+      context: new HttpContext().set(BACKGROUND_REQUEST, background),
+    });
   }
 
   create(match: MatchInput): Observable<Match> {

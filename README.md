@@ -48,7 +48,7 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - Each feature has a `<feature>.routes.ts` file, lazy loaded from `app.routes.ts`. Give every page route a `title`; the app name is added to it automatically.
 - The app shell supplies the page container and the `<main>` element, so pages start with an `<h1>`.
 - Inject `API_URL` from `@core/config/api-url` for the API address. Do not import the environment files in features.
-- Read and write matches, teams and stadiums through `MatchApi`, `TeamApi` and `StadiumApi` in `@core/api`. Match reads already include the teams and the stadium. `ReservationApi` reads the fan's own reservations. Components never call `HttpClient`.
+- Read and write matches, teams and stadiums through `MatchApi`, `TeamApi` and `StadiumApi` in `@core/api`. Match reads already include the teams and the stadium. `ReservationApi` reads the fan's own reservations. `LiveSeats` follows the reserved seats of a match while a page is open. Components never call `HttpClient`.
 - Rules for personal data (password strength, email, birth date, governorates) are in `shared/validators/account-rules.ts`, which the forms and the API both use.
 - Rules for matches (future kick-off, three different officials) are in `shared/validators/match-rules.ts`, also used by both.
 - Rules for stadiums (at most 20 rows of 30 seats) are in `shared/validators/stadium-rules.ts`, also used by both.
@@ -57,7 +57,7 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - Protect routes with `authGuard` (any signed-in user), `guestGuard` or `roleGuard`, which reads `data.roles`. Guards only shape the UI; the API enforces access.
 - Show the seats of a VIP lounge with `SeatMap` from `@shared/ui/seat-map`, with `viewOnly` or `[(selected)]`. Seats are labels such as `B12`; build them with `seatLabel` from `shared/models/seat.ts`.
 - To ask before leaving a page with unsaved changes, add `unsavedChangesGuard` from `@core/guards/unsaved-changes` to the route's `canDeactivate`. For any other question, open `ConfirmDialog` from `@shared/ui/confirm-dialog`.
-- HTTP interceptors add the token and show a message for 401, 403, connection and server errors. Features handle only what is specific to them, such as 400, 404 and 409.
+- HTTP interceptors add the token and show a message for 401, 403, connection and server errors. Features handle only what is specific to them, such as 400, 404 and 409. Requests the user did not start, such as polls, set `BACKGROUND_REQUEST` so connection and server errors stay silent.
 - File names follow the current Angular style guide: `match-list.ts`, not `match-list.component.ts`.
 
 ## Seed data

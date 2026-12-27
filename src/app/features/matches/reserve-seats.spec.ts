@@ -2,9 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject, throwError } from 'rxjs';
+import { LiveSeats, SeatUpdate } from '@core/api/live-seats';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { MatchDetails } from '@shared/models/match.model';
@@ -42,6 +44,9 @@ describe('ReserveSeats', () => {
   const matches = vi.fn<MatchApi['list']>();
   const reservedSeats = vi.fn<MatchApi['reservedSeats']>();
   const reservations = vi.fn<ReservationApi['list']>();
+  const watch = vi.fn<LiveSeats['watch']>();
+  const showMessage = vi.fn();
+  let live: Subject<SeatUpdate>;
   let harness: RouterTestingHarness;
   let page: HTMLElement;
 
@@ -51,6 +56,9 @@ describe('ReserveSeats', () => {
     matches.mockReset().mockReturnValue(of([MATCH, other(8, '2027-05-20T20:00:00+03:00')]));
     reservedSeats.mockReset().mockReturnValue(of(['A2']));
     reservations.mockReset().mockReturnValue(of([]));
+    showMessage.mockReset();
+    live = new Subject();
+    watch.mockReset().mockReturnValue(live);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -59,6 +67,8 @@ describe('ReserveSeats', () => {
         ]),
         { provide: MatchApi, useValue: { list: matches, reservedSeats } },
         { provide: ReservationApi, useValue: { list: reservations } },
+        { provide: LiveSeats, useValue: { watch } },
+        { provide: MatSnackBar, useValue: { open: showMessage } },
       ],
     });
   });
@@ -143,6 +153,98 @@ describe('ReserveSeats', () => {
     expect(count()).toBe('No seats selected yet.');
   });
 
+  describe('live updates', () => {
+    const statusOf = (name: string) =>
+      page
+        .querySelector(`[role=gridcell][aria-label^="${name},"]`)!
+        .getAttribute('aria-label')!
+        .split(', ')[2];
+    const note = () => page.querySelector('p[role=status]')!.textContent!.trim();
+    async function receive(update: SeatUpdate): Promise<void> {
+      live.next(update);
+      await stable();
+    }
+
+    it('should show seats as they are reserved and cancelled', async () => {
+      await open();
+      expect(watch).toHaveBeenCalledExactlyOnceWith(7);
+      await receive(['A2', 'B5']);
+      expect(statusOf('Row B, seat 5')).toBe('reserved');
+      await receive(['B5']);
+      expect(statusOf('Row A, seat 2')).toBe('vacant');
+      await click('A', 2);
+      expect(summary()).toEqual(['A2']);
+    });
+
+    it("should keep the fan's selection and focus between updates", async () => {
+      await open();
+      await click('B', 1);
+      await click('B', 2);
+      const focused = page.querySelector<HTMLElement>('[aria-label^="Row B, seat 2,"]')!;
+      document.body.append(page);
+      focused.focus();
+      await receive(['A2', 'C1']);
+      expect(summary()).toEqual(['B1', 'B2']);
+      expect(document.activeElement).toBe(focused);
+      expect(showMessage).not.toHaveBeenCalled();
+      page.remove();
+    });
+
+    it('should remove taken seats from the selection and say so once', async () => {
+      await open();
+      for (const number of [10, 9, 1]) await click('B', number);
+      await receive(['B10', 'A2', 'B9']);
+      expect(summary()).toEqual(['B1']);
+      expect(statusOf('Row B, seat 9')).toBe('reserved');
+      expect(showMessage).toHaveBeenCalledOnce();
+      expect(showMessage.mock.calls[0][0]).toContain('B9, B10');
+      await receive(['B10', 'A2', 'B9']);
+      expect(showMessage).toHaveBeenCalledOnce();
+      // A seat that becomes vacant again is not selected again.
+      await receive([]);
+      expect(summary()).toEqual(['B1']);
+    });
+
+    it('should disable Continue when the last selected seat is taken', async () => {
+      await open();
+      await click('B', 1);
+      await receive(['B1']);
+      expect(await (await button('Continue to payment')).isDisabled()).toBe(true);
+    });
+
+    it('should keep the map and the selection when an update fails, and say so', async () => {
+      await open();
+      await click('B', 1);
+      expect(note()).toBe('');
+      await receive(undefined);
+      expect(note()).toContain('may be out of date');
+      expect(statusOf('Row A, seat 2')).toBe('reserved');
+      expect(summary()).toEqual(['B1']);
+      await receive(['A2']);
+      expect(note()).toBe('');
+    });
+
+    it('should stop on leaving the page, and follow the new match when it changes', async () => {
+      await open();
+      const first = live;
+      live = new Subject();
+      watch.mockReturnValue(live);
+      await harness.navigateByUrl('/matches/8/reserve');
+      await stable();
+      expect(first.observed).toBe(false);
+      expect(watch).toHaveBeenLastCalledWith(8);
+      expect(live.observed).toBe(true);
+      await harness.navigateByUrl('/matches');
+      expect(live.observed).toBe(false);
+    });
+
+    it('should not follow seats that are not shown', async () => {
+      vi.setSystemTime('2027-05-10T17:00:00Z');
+      await open();
+      expect(watch).not.toHaveBeenCalled();
+    });
+  });
+
   describe('clashing matches', () => {
     it('should show each reservation in the way, and no seats', async () => {
       matches.mockReturnValue(
@@ -210,7 +312,7 @@ describe('ReserveSeats', () => {
     response.next([]);
     response.complete();
     await stable();
-    expect(page.querySelector('[role=status]')).toBeNull();
+    expect(page.textContent).not.toContain('Loading seats');
     expect(map()).toBeTruthy();
   });
 

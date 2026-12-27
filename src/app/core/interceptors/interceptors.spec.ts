@@ -1,4 +1,4 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -6,6 +6,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Auth } from '@core/auth/auth';
 import { API_URL } from '@core/config/api-url';
 import { authInterceptor } from './auth-interceptor';
+import { BACKGROUND_REQUEST } from './background-request';
 import { errorInterceptor } from './error-interceptor';
 
 const API = 'http://api.test';
@@ -43,6 +44,26 @@ describe('HTTP interceptors', () => {
     else call.flush(body, { status, statusText: 'Error' });
     return received;
   }
+
+  it.each([0, 500, 503])('should stay silent when a background request fails with %i', (status) => {
+    const url = `${API}/matches/1/seats`;
+    const failed = vi.fn();
+    const context = new HttpContext().set(BACKGROUND_REQUEST, true);
+    http.get(url, { context }).subscribe({ error: failed });
+    const call = backend.expectOne(url);
+    if (status === 0) call.error(new ProgressEvent('error'));
+    else call.flush(null, { status, statusText: 'Error' });
+    expect(failed).toHaveBeenCalledOnce();
+    expect(showMessage).not.toHaveBeenCalled();
+  });
+
+  it('should still end the session when a background request gets a 401', () => {
+    const url = `${API}/matches/1/seats`;
+    const context = new HttpContext().set(BACKGROUND_REQUEST, true);
+    http.get(url, { context }).subscribe({ error: () => undefined });
+    backend.expectOne(url).flush(null, { status: 401, statusText: 'Error' });
+    expect(requireLogin).toHaveBeenCalledOnce();
+  });
 
   describe('token', () => {
     function sentHeader(url: string): string | null {

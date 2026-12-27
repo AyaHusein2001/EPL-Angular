@@ -4,6 +4,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { catchError, throwError } from 'rxjs';
 import { Auth } from '@core/auth/auth';
 import { API_URL, isApiRequest } from '@core/config/api-url';
+import { BACKGROUND_REQUEST } from './background-request';
 
 /**
  * Handles the API failures every feature shares: 401, 403, no connection and server errors.
@@ -25,6 +26,9 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
       // The login page explains its own 401 (wrong password) and 403 (waiting for approval).
       const isLogin = request.url === `${apiUrl}/auth/login`;
 
+      if (request.context.get(BACKGROUND_REQUEST) && (error.status === 0 || error.status >= 500)) {
+        return throwError(() => error);
+      }
       if (error.status === 0) {
         show('Cannot reach the server. Check your connection and try again.');
       } else if (error.status >= 500) {

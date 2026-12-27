@@ -53,6 +53,12 @@
       [reserved]="reservedSeats()"
       [(selected)]="selected"
     />
+    <!-- Always present, because screen readers announce only changes inside it. -->
+    <p role="status" class="mt-4">
+      @if (outdated()) {
+        The seats may be out of date, because updates are failing. Trying again…
+      }
+    </p>
 
     <section class="mt-8">
       <h2 class="text-2xl font-bold">Your seats</h2>

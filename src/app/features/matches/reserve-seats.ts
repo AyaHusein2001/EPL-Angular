@@ -1,10 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { EMPTY, forkJoin, switchMap } from 'rxjs';
+import { LiveSeats, SeatUpdate } from '@core/api/live-seats';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { matchesOverlap, matchPhase } from '@shared/models/match-schedule';
@@ -21,7 +23,9 @@ import { matchIdFromUrl } from './match-id';
 export class ReserveSeats {
   private readonly matchApi = inject(MatchApi);
   private readonly reservationApi = inject(ReservationApi);
+  private readonly liveSeats = inject(LiveSeats);
   private readonly router = inject(Router);
+  private readonly snackBar = inject(MatSnackBar);
 
   private readonly id = matchIdFromUrl();
 
@@ -46,7 +50,11 @@ export class ReserveSeats {
     const error = this.request.error();
     return !!error && !(error instanceof HttpErrorResponse && error.status === 404);
   });
-  protected readonly reservedSeats = computed(() => this.loaded()?.reservedSeats ?? []);
+  /** As first loaded, then as `LiveSeats` reports. Redraws the map only for a real change. */
+  protected readonly reservedSeats = linkedSignal<readonly string[]>(
+    () => this.loaded()?.reservedSeats ?? [],
+    { equal: (a, b) => a.join() === b.join() },
+  );
   protected readonly started = computed(() => {
     const match = this.match();
     return !!match && matchPhase(match) !== 'upcoming';
@@ -73,6 +81,40 @@ export class ReserveSeats {
   protected readonly selectedInOrder = computed(() =>
     [...this.selected()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })),
   );
+
+  /** The match whose map is on screen, if any. */
+  private readonly watchedId = computed(() =>
+    this.started() || this.clashes().length ? undefined : this.match()?.id,
+  );
+  /** True while updates fail. The map stays, but may be out of date. */
+  protected readonly outdated = signal(false);
+
+  constructor() {
+    toObservable(this.watchedId)
+      .pipe(
+        switchMap((id) => {
+          this.outdated.set(false);
+          return id === undefined ? EMPTY : this.liveSeats.watch(id);
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((seats) => this.update(seats));
+  }
+
+  private update(seats: SeatUpdate): void {
+    this.outdated.set(!seats);
+    if (!seats) return;
+    this.reservedSeats.set(seats);
+
+    const taken = this.selectedInOrder().filter((seat) => seats.includes(seat));
+    if (!taken.length) return;
+    this.selected.update((selected) => selected.filter((seat) => !taken.includes(seat)));
+    this.snackBar.open(
+      `No longer vacant, so removed from your selection: ${taken.join(', ')}.`,
+      'Close',
+      { duration: 10_000, politeness: 'assertive' },
+    );
+  }
 
   protected continueToPayment(): void {
     // In the URL, so the seats survive a refresh of the payment page.
