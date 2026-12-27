@@ -36,3 +36,17 @@ src/
 - Load feature pages lazily from the routes.
 - Inject `API_URL` from `@core/config/api-url` for the API address. Do not import the environment files in features.
 - File names follow the current Angular style guide: `match-list.ts`, not `match-list.component.ts`.
+
+## Styling
+
+- **Angular Material** provides the controls: buttons, forms, dialogs, tables and snackbars.
+- **Tailwind CSS** handles layout and spacing. Do not use its classes to restyle the inside of a Material control; use Material's `overrides` mixins.
+- The theme is defined once in `src/styles.scss`. `src/tailwind.css` maps Tailwind names to it, so `bg-primary` and a Material button use the same colour. Tailwind's default colours, such as `bg-red-500`, are switched off.
+- Pair each background with its `on-` text colour, such as `bg-primary-container text-on-primary-container`, to keep contrast at WCAG AA.
+- Keep the Tailwind import in the `.css` file. Tailwind v4 does not support Sass.
+
+To change the league colours, regenerate the palette:
+
+```bash
+npx ng generate @angular/material:theme-color --primary-color="#00693E" --tertiary-color="#8A6100" --directory=src/styles/ --is-scss=true
+```
