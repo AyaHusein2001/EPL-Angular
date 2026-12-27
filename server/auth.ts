@@ -2,6 +2,12 @@ import { compareSync, hashSync } from 'bcryptjs';
 import type { Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import type { RegistrationRole, Role, User } from '../src/app/shared/models/user.model.ts';
+import {
+  GOVERNORATES,
+  isEmail,
+  isPastBirthDate,
+  isStrongPassword,
+} from '../src/app/shared/validators/account-rules.ts';
 import type { StoredUser } from './db.model.ts';
 
 const TOKEN_LIFETIME = '2h';
@@ -132,6 +138,13 @@ function registrationProblem(body: Record<string, unknown>): string | undefined 
   if (body['address'] != null && typeof body['address'] !== 'string') {
     return 'address must be text.';
   }
+  const text = (field: string) => String(body[field]).trim();
+  if (!isEmail(text('email'))) return 'email must look like name@example.com.';
+  if (!isStrongPassword(String(body['password']))) {
+    return 'password needs 8 or more characters, with a small letter, a capital and a number.';
+  }
+  if (!isPastBirthDate(text('birthDate'))) return 'birthDate must be a date in the past.';
+  if (!GOVERNORATES.includes(text('city'))) return 'city must be an Egyptian governorate.';
   if (!GENDERS.includes(body['gender'])) return 'gender must be male or female.';
   if (!REGISTRATION_ROLES.includes(body['role'])) return 'role must be fan or manager.';
   return undefined;

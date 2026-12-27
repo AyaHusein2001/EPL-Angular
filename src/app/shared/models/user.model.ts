@@ -22,3 +22,9 @@ export interface User {
   role: Role;
   status: UserStatus;
 }
+
+/** What a person sends to register. */
+export interface Registration extends Omit<User, 'id' | 'role' | 'status'> {
+  password: string;
+  role: RegistrationRole;
+}

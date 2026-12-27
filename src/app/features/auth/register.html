@@ -1,0 +1,159 @@
+<div class="mx-auto max-w-2xl">
+  @if (registered()) {
+    <h1 #successHeading tabindex="-1" class="mb-4 text-3xl font-bold outline-none">
+      Account created
+    </h1>
+    <p class="mb-6">
+      An administrator must approve your account before you can log in. Please try again later.
+    </p>
+    <a matButton="filled" routerLink="/auth/login">Go to login</a>
+  } @else {
+    <h1 class="mb-2 text-3xl font-bold">Create an account</h1>
+    <p class="mb-6 text-on-surface-variant">
+      An administrator approves each new account before its first login.
+    </p>
+
+    <form
+      class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2"
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+    >
+      <div role="alert" class="sm:col-span-2">
+        @if (error()) {
+          <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">
+            {{ error() }}
+          </p>
+        }
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Username</mat-label>
+        <input
+          matInput
+          formControlName="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+        />
+        <mat-error>
+          @if (form.controls.username.hasError('taken')) {
+            This username is already in use.
+          } @else {
+            Enter a username.
+          }
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput type="email" formControlName="email" autocomplete="email" />
+        <mat-error>
+          @if (form.controls.email.hasError('required')) {
+            Enter your email.
+          } @else {
+            Enter an email like name&#64;example.com.
+          }
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Password</mat-label>
+        <input matInput type="password" formControlName="password" autocomplete="new-password" />
+        <mat-hint>8 or more characters, with a small letter, a capital and a number.</mat-hint>
+        <mat-error>
+          Use 8 or more characters, with a small letter, a capital and a number.
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Confirm password</mat-label>
+        <input
+          matInput
+          type="password"
+          formControlName="confirmPassword"
+          autocomplete="new-password"
+        />
+        <mat-error>
+          @if (form.controls.confirmPassword.hasError('required')) {
+            Enter your password again.
+          } @else {
+            The passwords do not match.
+          }
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>First name</mat-label>
+        <input matInput formControlName="firstName" autocomplete="given-name" />
+        <mat-error>Enter your first name.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Last name</mat-label>
+        <input matInput formControlName="lastName" autocomplete="family-name" />
+        <mat-error>Enter your last name.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Birth date</mat-label>
+        <input matInput type="date" formControlName="birthDate" autocomplete="bday" />
+        <mat-error>
+          @if (form.controls.birthDate.hasError('required')) {
+            Enter your full birth date.
+          } @else {
+            Enter a birth date in the past.
+          }
+        </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Gender</mat-label>
+        <mat-select formControlName="gender">
+          <mat-option value="female">Female</mat-option>
+          <mat-option value="male">Male</mat-option>
+        </mat-select>
+        <mat-error>Choose your gender.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>City</mat-label>
+        <mat-select formControlName="city">
+          @for (governorate of governorates; track governorate) {
+            <mat-option [value]="governorate">{{ governorate }}</mat-option>
+          }
+        </mat-select>
+        <mat-error>Choose your city.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Address (optional)</mat-label>
+        <input matInput formControlName="address" autocomplete="street-address" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="sm:col-span-2">
+        <mat-label>Register as</mat-label>
+        <mat-select formControlName="role">
+          <mat-option value="fan">Fan</mat-option>
+          <mat-option value="manager">Manager</mat-option>
+        </mat-select>
+        <mat-hint>Fans reserve seats. Managers run matches and stadiums.</mat-hint>
+        <mat-error>Choose fan or manager.</mat-error>
+      </mat-form-field>
+
+      <button
+        matButton="filled"
+        type="submit"
+        class="sm:col-span-2"
+        [disabled]="pending()"
+        disabledInteractive
+      >
+        {{ pending() ? 'Creating account…' : 'Create account' }}
+      </button>
+    </form>
+
+    <p class="mt-6 text-center">
+      Already have an account?
+      <a routerLink="/auth/login" class="font-medium text-primary underline">Log in</a>
+    </p>
+  }
+</div>

@@ -92,9 +92,22 @@ describe('API', () => {
       assert.equal((await call('POST', '/auth/register', { body })).status, 409);
     });
 
-    it('returns 400 when a required field is missing', async () => {
-      const body = { ...NEW_USER, email: ' ' };
-      assert.equal((await call('POST', '/auth/register', { body })).status, 400);
+    it('returns 400 for missing or invalid details, and saves nothing', async () => {
+      for (const wrong of [
+        { firstName: ' ' },
+        { email: 'nour@example' },
+        { password: 'secret' },
+        { birthDate: '2999-01-01' },
+        { birthDate: '2001-02-29' },
+        { city: 'Paris' },
+        { gender: 'x' },
+      ]) {
+        const { status } = await call('POST', '/auth/register', {
+          body: { ...NEW_USER, ...wrong },
+        });
+        assert.equal(status, 400, JSON.stringify(wrong));
+      }
+      assert.equal(data.users.length, 4);
     });
   });
 
