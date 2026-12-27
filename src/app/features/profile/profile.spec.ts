@@ -56,6 +56,9 @@ describe('Profile', () => {
     page = harness.routeNativeElement!;
     document.body.append(harness.fixture.nativeElement);
     loader = TestbedHarnessEnvironment.documentRootLoader(harness.fixture);
+    // The resource loads in a promise, so let it finish.
+    await new Promise((resolve) => setTimeout(resolve));
+    harness.detectChanges();
   }
   beforeEach(() => {
     get.mockReset();
@@ -145,6 +148,7 @@ describe('Profile', () => {
     const saved = { ...SALMA, firstName: 'Sara' };
     response.next(saved);
     response.complete();
+    await new Promise((resolve) => setTimeout(resolve));
     expect(updateUser).toHaveBeenCalledExactlyOnceWith(saved);
     expect(showMessage.mock.calls[0][0]).toBe('Your profile was saved.');
   });
@@ -287,6 +291,7 @@ describe('Profile', () => {
     expect(page.querySelector('[role=status]')?.textContent).toContain('Loading your profile');
     response.next(SALMA);
     response.complete();
+    await new Promise((resolve) => setTimeout(resolve));
     await harness.fixture.whenStable();
     expect(page.querySelector('form')).toBeTruthy();
   });
@@ -296,6 +301,7 @@ describe('Profile', () => {
     expect(page.textContent).toContain('Your profile could not be loaded.');
     get.mockReturnValue(of(SALMA));
     await click('Try again');
+    await new Promise((resolve) => setTimeout(resolve));
     expect(await (await input('First name')).getValue()).toBe('Salma');
   });
 });

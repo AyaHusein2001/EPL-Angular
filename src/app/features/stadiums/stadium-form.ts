@@ -1,15 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Component,
-  computed,
-  DestroyRef,
-  ElementRef,
-  inject,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, ElementRef, inject, output, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormBuilder,
   FormGroupDirective,
@@ -20,7 +11,7 @@ import {
 import { MatButton } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
-import { finalize } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { StadiumApi } from '@core/api/stadium-api';
 import { Stadium } from '@shared/models/stadium.model';
 import { notBlank } from '@shared/validators/account-validators';
@@ -43,7 +34,6 @@ export class StadiumForm {
   readonly added = output<Stadium>();
 
   private readonly stadiumApi = inject(StadiumApi);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly formDirective = viewChild.required(FormGroupDirective);
 
@@ -68,7 +58,7 @@ export class StadiumForm {
       : undefined;
   });
 
-  protected submit(): void {
+  protected async submit(): Promise<void> {
     if (this.pending()) return;
     this.success.set('');
     this.error.set('');
@@ -79,21 +69,21 @@ export class StadiumForm {
     }
 
     this.pending.set(true);
-    this.stadiumApi
-      .create({ name: name.trim(), city: city.trim(), rows, seatsPerRow })
-      .pipe(
-        finalize(() => this.pending.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (stadium) => {
-          // Also forgets that the form was submitted, so the empty fields show no errors.
-          this.formDirective().resetForm();
-          this.success.set(`${stadium.name} was added.`);
-          this.added.emit(stadium);
-        },
-        error: (error: HttpErrorResponse) => this.showError(error),
-      });
+    let stadium: Stadium;
+    try {
+      stadium = await firstValueFrom(
+        this.stadiumApi.create({ name: name.trim(), city: city.trim(), rows, seatsPerRow }),
+      );
+    } catch (e) {
+      this.showError(e as HttpErrorResponse);
+      return;
+    } finally {
+      this.pending.set(false);
+    }
+    // Also forgets that the form was submitted, so the empty fields show no errors.
+    this.formDirective().resetForm();
+    this.success.set(`${stadium.name} was added.`);
+    this.added.emit(stadium);
   }
 
   /** Other errors, such as no connection, are shown by the error interceptor. */

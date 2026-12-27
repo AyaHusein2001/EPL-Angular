@@ -1,13 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Component,
-  DestroyRef,
-  effect,
-  ElementRef,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
@@ -16,7 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { Gender, Registration, RegistrationRole } from '@shared/models/user.model';
 import { provideIsoDates, yesterday } from '@shared/dates/iso-dates';
 import { GOVERNORATES } from '@shared/validators/account-rules';
@@ -51,7 +43,6 @@ const REQUIRED_TEXT = [Validators.required, notBlank];
 })
 export class Register {
   private readonly api = inject(RegistrationApi);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly successHeading = viewChild<ElementRef<HTMLElement>>('successHeading');
 
@@ -84,7 +75,7 @@ export class Register {
     effect(() => this.successHeading()?.nativeElement.focus());
   }
 
-  protected submit(): void {
+  protected async submit(): Promise<void> {
     if (this.pending()) return;
     if (this.form.invalid) {
       this.focusField('.ng-invalid[formControlName]');
@@ -93,16 +84,14 @@ export class Register {
 
     this.pending.set(true);
     this.error.set('');
-    this.api
-      .register(this.registration())
-      .pipe(
-        finalize(() => this.pending.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => this.registered.set(true),
-        error: (error: HttpErrorResponse) => this.showError(error),
-      });
+    try {
+      await firstValueFrom(this.api.register(this.registration()));
+      this.registered.set(true);
+    } catch (e) {
+      this.showError(e as HttpErrorResponse);
+    } finally {
+      this.pending.set(false);
+    }
   }
 
   private registration(): Registration {

@@ -1,17 +1,20 @@
-import { Component, computed, inject } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, resource } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDatepickerInputEvent, MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { ActivatedRoute, Params, Router } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { Auth } from '@core/auth/auth';
 import { MatchApi } from '@core/api/match-api';
 import { provideIsoDates } from '@shared/dates/iso-dates';
 import { matchesIn, MatchPhase } from '@shared/models/match-schedule';
 import { MatchDetails } from '@shared/models/match.model';
 import { CairoDate, cairoDay } from '@shared/pipes/cairo-date';
+import { Icon } from '@shared/ui/icon';
 import { MatchRow } from '@shared/ui/match-row';
 import { TeamCrest } from '@shared/ui/team-crest';
 import { isCalendarDate } from '@shared/validators/account-rules';
@@ -34,7 +37,9 @@ interface Option {
     CairoDate,
     TeamCrest,
     MatButton,
+    Icon,
     MatchRow,
+    RouterLink,
     MatDatepickerModule,
     MatFormFieldModule,
     MatInput,
@@ -48,10 +53,12 @@ export class MatchList {
   private readonly matchApi = inject(MatchApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly auth = inject(Auth);
+  protected readonly isManager = computed(() => this.auth.role() === 'manager');
 
   private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  protected readonly matches = rxResource({ stream: () => this.matchApi.list() });
+  protected readonly matches = resource({ loader: () => firstValueFrom(this.matchApi.list()) });
   private readonly all = computed(() => (this.matches.hasValue() ? this.matches.value() : []));
 
   // Only teams and stadiums that have a match, so no choice is a dead end on its own.

@@ -19,7 +19,6 @@ export const NAV_LINKS: readonly NavLink[] = [
     audience: ['guest', 'fan', 'manager', 'administrator'],
     exact: true,
   },
-  { label: 'Add match', icon: 'add', path: '/matches/new', audience: ['manager'] },
   { label: 'Stadiums', icon: 'stadium', path: '/stadiums', audience: ['manager'] },
   { label: 'My reservations', icon: 'ticket', path: '/reservations', audience: ['fan'] },
   { label: 'Profile', icon: 'person', path: '/profile', audience: ['fan'] },

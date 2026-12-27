@@ -2,19 +2,18 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
-  DestroyRef,
   ElementRef,
   inject,
+  resource,
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
-import { filter, finalize, forkJoin, switchMap, tap } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { canCancel, matchesIn, MatchPhase } from '@shared/models/match-schedule';
@@ -49,12 +48,16 @@ export class MyReservations {
   private readonly reservationApi = inject(ReservationApi);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
 
-  protected readonly request = rxResource({
-    stream: () =>
-      forkJoin({ matches: this.matchApi.list(), reservations: this.reservationApi.list() }),
+  protected readonly request = resource({
+    loader: async () => {
+      const [matches, reservations] = await Promise.all([
+        firstValueFrom(this.matchApi.list()),
+        firstValueFrom(this.reservationApi.list()),
+      ]);
+      return { matches, reservations };
+    },
   });
   /** Undefined until loaded. A match that is being played is not past: its ticket is in use. */
   protected readonly sections = computed(() => {
@@ -80,7 +83,7 @@ export class MyReservations {
   protected readonly cancellingId = signal<number | undefined>(undefined);
   protected readonly error = signal('');
 
-  protected cancel({ reservation, match }: Ticket): void {
+  protected async cancel({ reservation, match }: Ticket): Promise<void> {
     // The button keeps its focus while disabled, so it can still be clicked.
     if (this.cancellingId() !== undefined) return;
     this.error.set('');
@@ -94,34 +97,33 @@ export class MyReservations {
       confirmLabel: 'Cancel reservation',
       cancelLabel: 'Keep reservation',
     };
-    this.dialog
-      .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data })
-      .afterClosed()
-      .pipe(
-        filter((confirmed) => confirmed === true),
-        tap(() => this.cancellingId.set(id)),
-        switchMap(() => this.reservationApi.cancel(id)),
-        finalize(() => this.cancellingId.set(undefined)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          this.refresh();
-          this.snackBar.open(`Reservation ${ticketNumber} was cancelled.`, 'Close', {
-            duration: 8000,
-          });
-        },
-        // Other errors, such as no connection, are shown by the error interceptor.
-        error: ({ status, error }: HttpErrorResponse) => {
-          if (status !== 404 && status !== 409) return;
-          this.error.set(
-            status === 409 && error?.message
-              ? error.message
-              : 'This reservation no longer exists. It may already be cancelled.',
-          );
-          this.refresh();
-        },
-      });
+    const confirmed = await firstValueFrom(
+      this.dialog
+        .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data })
+        .afterClosed(),
+    );
+    if (confirmed !== true) return;
+
+    this.cancellingId.set(id);
+    try {
+      await firstValueFrom(this.reservationApi.cancel(id));
+    } catch (e) {
+      // Other errors, such as no connection, are shown by the error interceptor.
+      const { status, error } = e as HttpErrorResponse;
+      if (status === 404 || status === 409) {
+        this.error.set(
+          status === 409 && error?.message
+            ? error.message
+            : 'This reservation no longer exists. It may already be cancelled.',
+        );
+        this.refresh();
+      }
+      return;
+    } finally {
+      this.cancellingId.set(undefined);
+    }
+    this.refresh();
+    this.snackBar.open(`Reservation ${ticketNumber} was cancelled.`, 'Close', { duration: 8000 });
   }
 
   /** The cards disappear while loading, so this moves the focus somewhere that stays. */

@@ -1,9 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, inject, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { finalize, Observable } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
 import { User } from '@shared/models/user.model';
@@ -58,7 +57,6 @@ export class ProfilePhoto {
   private readonly userApi = inject(UserApi);
   private readonly resizer = inject(PhotoResizer);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly user = this.auth.user;
   protected readonly pending = signal(false);
@@ -93,23 +91,21 @@ export class ProfilePhoto {
     this.save(this.userApi.removePhoto(id), 'Your photo was removed.');
   }
 
-  private save(request: Observable<User>, message: string): void {
-    request
-      .pipe(
-        finalize(() => this.pending.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (user) => {
-          this.auth.updateUser(user);
-          this.snackBar.open(message, 'Close', { duration: 8000 });
-        },
-        // Other errors, such as no connection, are shown by the error interceptor.
-        error: ({ status, error }: HttpErrorResponse) => {
-          if (status === 400) {
-            this.error.set(error?.message ?? 'This photo could not be saved. Try another one.');
-          }
-        },
-      });
+  private async save(request: Observable<User>, message: string): Promise<void> {
+    let user: User;
+    try {
+      user = await firstValueFrom(request);
+    } catch (e) {
+      // Other errors, such as no connection, are shown by the error interceptor.
+      const { status, error } = e as HttpErrorResponse;
+      if (status === 400) {
+        this.error.set(error?.message ?? 'This photo could not be saved. Try another one.');
+      }
+      return;
+    } finally {
+      this.pending.set(false);
+    }
+    this.auth.updateUser(user);
+    this.snackBar.open(message, 'Close', { duration: 8000 });
   }
 }

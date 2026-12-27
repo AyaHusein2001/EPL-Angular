@@ -1,7 +1,7 @@
 import { afterNextRender, Component, DestroyRef, inject, ViewContainerRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { ReserveSeats } from './reserve-seats';
 import { SEAT_DIALOG } from './seat-dialog';
 
@@ -20,10 +20,10 @@ export class ReserveDialog {
   constructor() {
     // Opened any earlier, while the router creates this component, it would stay empty at first
     // and would not receive the focus.
-    afterNextRender(() => this.open());
+    afterNextRender(() => void this.open());
   }
 
-  private open(): void {
+  private async open(): Promise<void> {
     const dialog = this.dialog.open(ReserveSeats, {
       ...SEAT_DIALOG,
       // Gives the dialog this route, with the match id and the seats in the URL.
@@ -31,13 +31,15 @@ export class ReserveDialog {
       // Leaving the route closes it. Otherwise "back" would close it and also navigate below.
       closeOnNavigation: false,
     });
-    dialog
-      .afterClosed()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        // Replaces the dialog in the history, so "back" does not open it again.
-        void this.router.navigate(['..'], { relativeTo: this.route, replaceUrl: true });
-      });
-    this.destroyRef.onDestroy(() => dialog.close());
+    let destroyed = false;
+    this.destroyRef.onDestroy(() => {
+      destroyed = true;
+      dialog.close();
+    });
+    await firstValueFrom(dialog.afterClosed());
+    // Leaving the route closes the dialog too, and must not navigate again.
+    if (destroyed) return;
+    // Replaces the dialog in the history, so "back" does not open it again.
+    void this.router.navigate(['..'], { relativeTo: this.route, replaceUrl: true });
   }
 }
