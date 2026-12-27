@@ -63,6 +63,20 @@ describe('data services', () => {
     expect(await result).toEqual([reservation]);
   });
 
+  it('should read one reservation and create another', async () => {
+    const reservation = { id: 5, matchId: 7, seats: ['A1'] };
+    const one = firstValueFrom(TestBed.inject(ReservationApi).get(5));
+    respond('GET', '/reservations/5', reservation);
+    expect(await one).toEqual(reservation);
+
+    const input = { matchId: 7, seats: ['A1'] };
+    const created = firstValueFrom(TestBed.inject(ReservationApi).create(input));
+    const call = http.expectOne({ method: 'POST', url: `${API}/reservations` });
+    expect(call.request.body).toEqual(input);
+    call.flush(reservation);
+    expect(await created).toEqual(reservation);
+  });
+
   describe('MatchApi', () => {
     it('should list matches with their teams and stadium', async () => {
       const other: Match = { ...MATCH, id: 8, homeTeamId: 2, stadiumId: 1 };

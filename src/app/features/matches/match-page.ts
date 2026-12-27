@@ -6,11 +6,11 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { MatchApi } from '@core/api/match-api';
 import { Auth } from '@core/auth/auth';
+import { idFromUrl } from '@shared/id-from-url';
 import { matchPhase } from '@shared/models/match-schedule';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { MatchPhaseBadge } from '@shared/ui/match-phase-badge';
 import { SeatMap } from '@shared/ui/seat-map';
-import { matchIdFromUrl } from './match-id';
 
 @Component({
   selector: 'app-match-page',
@@ -20,7 +20,7 @@ import { matchIdFromUrl } from './match-id';
 export class MatchPage {
   private readonly matchApi = inject(MatchApi);
 
-  private readonly id = matchIdFromUrl();
+  private readonly id = idFromUrl();
 
   protected readonly role = inject(Auth).role;
   protected readonly request = rxResource({

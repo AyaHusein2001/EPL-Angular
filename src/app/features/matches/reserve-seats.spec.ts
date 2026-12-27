@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -151,6 +152,46 @@ describe('ReserveSeats', () => {
     await stable();
     expect(page.textContent).toContain('Smouha vs Zamalek');
     expect(count()).toBe('No seats selected yet.');
+  });
+
+  describe('coming back from payment', () => {
+    it('should select the same seats again with the Back button', async () => {
+      // The app does this at startup; without it the router ignores the browser's history.
+      TestBed.inject(Router).setUpLocationChangeListener();
+      await open();
+      await click('B', 10);
+      await click('B', 9);
+      await (await button('Continue to payment')).click();
+      await stable();
+      TestBed.inject(Location).back();
+      await vi.waitFor(() =>
+        expect(TestBed.inject(Router).url).toBe('/matches/7/reserve?seats=B9,B10'),
+      );
+      await stable();
+      page = harness.routeNativeElement!;
+      expect(summary()).toEqual(['B9', 'B10']);
+      expect(showMessage).not.toHaveBeenCalled();
+    });
+
+    it('should mark seats taken in the meantime, keep the others and say so', async () => {
+      await open('/matches/7/reserve?seats=A1,A2,B9');
+      expect(summary()).toEqual(['A1', 'B9']);
+      expect(page.querySelector('[aria-label="Row A, seat 2, reserved"]')).toBeTruthy();
+      expect(showMessage).toHaveBeenCalledOnce();
+      expect(showMessage.mock.calls[0][0]).toContain('A2');
+    });
+
+    it("should not say that the fan's own seats were taken, after paying", async () => {
+      reservations.mockReturnValue(of([reservation(7, ['A2'])]));
+      await open('/matches/7/reserve?seats=A2');
+      expect(summary()).toEqual([]);
+      expect(showMessage).not.toHaveBeenCalled();
+    });
+
+    it('should ignore anything in the URL that is not a seat of the lounge', async () => {
+      await open('/matches/7/reserve?seats=Z1,A13,a1,,A1,A1');
+      expect(summary()).toEqual(['A1']);
+    });
   });
 
   describe('live updates', () => {

@@ -8,3 +8,6 @@ export interface Reservation {
   /** ISO 8601 with a time zone. */
   createdAt: string;
 }
+
+/** What a fan sends to reserve seats. */
+export type ReservationInput = Pick<Reservation, 'matchId' | 'seats'>;

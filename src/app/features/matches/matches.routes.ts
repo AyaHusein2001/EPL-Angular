@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 import { roleGuard } from '@core/guards/guards';
 import { unsavedChangesGuard } from '@core/guards/unsaved-changes';
 import { Role } from '@shared/models/user.model';
-import { ComingSoon } from '@shared/ui/coming-soon';
 
 export const MATCHES_ROUTES: Routes = [
   {
@@ -43,6 +42,6 @@ export const MATCHES_ROUTES: Routes = [
     title: 'Payment',
     canActivate: [roleGuard],
     data: { roles: ['fan'] satisfies Role[] },
-    component: ComingSoon,
+    loadComponent: () => import('./payment').then((m) => m.Payment),
   },
 ];

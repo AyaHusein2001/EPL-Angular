@@ -7,11 +7,11 @@ import { Router, RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { HasUnsavedChanges } from '@core/guards/unsaved-changes';
+import { idFromUrl } from '@shared/id-from-url';
 import { matchPhase } from '@shared/models/match-schedule';
 import { MatchInput } from '@shared/models/match.model';
 import { matchChoices } from './match-choices';
 import { MatchForm } from './match-form';
-import { matchIdFromUrl } from './match-id';
 
 @Component({
   selector: 'app-edit-match',
@@ -26,7 +26,7 @@ export class EditMatch implements HasUnsavedChanges {
   private readonly loadChoices = matchChoices();
   private readonly form = viewChild(MatchForm);
 
-  protected readonly id = matchIdFromUrl();
+  protected readonly id = idFromUrl();
   protected readonly request = rxResource({
     params: () => this.id(),
     stream: ({ params: id }) =>

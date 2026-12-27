@@ -4,15 +4,16 @@ import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY, forkJoin, switchMap } from 'rxjs';
 import { LiveSeats, SeatUpdate } from '@core/api/live-seats';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
+import { idFromUrl } from '@shared/id-from-url';
 import { matchesOverlap, matchPhase } from '@shared/models/match-schedule';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { SeatMap } from '@shared/ui/seat-map';
-import { matchIdFromUrl } from './match-id';
+import { inLoungeOrder, seatsFromUrl, seatsToUrl } from './seats-in-url';
 
 /** Lets a fan choose seats. Nothing is reserved until the payment page. */
 @Component({
@@ -25,9 +26,10 @@ export class ReserveSeats {
   private readonly reservationApi = inject(ReservationApi);
   private readonly liveSeats = inject(LiveSeats);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly snackBar = inject(MatSnackBar);
 
-  private readonly id = matchIdFromUrl();
+  private readonly id = idFromUrl();
 
   protected readonly request = rxResource({
     params: () => this.id(),
@@ -72,15 +74,8 @@ export class ReserveSeats {
     });
   });
 
-  /** Starts empty again when the match changes. */
-  protected readonly selected = linkedSignal<number | undefined, readonly string[]>({
-    source: this.id,
-    computation: () => [],
-  });
-  /** In the order of the lounge, with B9 before B10. */
-  protected readonly selectedInOrder = computed(() =>
-    [...this.selected()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })),
-  );
+  protected readonly selected = signal<readonly string[]>([]);
+  protected readonly selectedInOrder = computed(() => inLoungeOrder(this.selected()));
 
   /** The match whose map is on screen, if any. */
   private readonly watchedId = computed(() =>
@@ -94,11 +89,25 @@ export class ReserveSeats {
       .pipe(
         switchMap((id) => {
           this.outdated.set(false);
+          this.restoreSelection();
           return id === undefined ? EMPTY : this.liveSeats.watch(id);
         }),
         takeUntilDestroyed(),
       )
       .subscribe((seats) => this.update(seats));
+  }
+
+  /** Selects the seats in the URL, after coming back from the payment page. */
+  private restoreSelection(): void {
+    const match = this.match();
+    const seats = match ? seatsFromUrl(this.route.snapshot.queryParamMap, match.stadium) : [];
+    // Going back after paying: the fan has these already, so nobody took them.
+    const own = (this.loaded()?.reservations ?? [])
+      .filter(({ matchId }) => matchId === match?.id)
+      .flatMap((reservation) => reservation.seats);
+    this.selected.set(seats.filter((seat) => !own.includes(seat)));
+    // Some may have been taken in the meantime.
+    this.update(this.reservedSeats());
   }
 
   private update(seats: SeatUpdate): void {
@@ -116,10 +125,11 @@ export class ReserveSeats {
     );
   }
 
-  protected continueToPayment(): void {
-    // In the URL, so the seats survive a refresh of the payment page.
-    void this.router.navigate(['/matches', this.id(), 'payment'], {
-      queryParams: { seats: this.selectedInOrder().join(',') },
-    });
+  protected async continueToPayment(): Promise<void> {
+    const matchUrl = ['/matches', this.id()];
+    const queryParams = seatsToUrl(this.selectedInOrder());
+    // First into this page's own URL, so "back" returns to the same selection.
+    await this.router.navigate([...matchUrl, 'reserve'], { queryParams, replaceUrl: true });
+    await this.router.navigate([...matchUrl, 'payment'], { queryParams });
   }
 }

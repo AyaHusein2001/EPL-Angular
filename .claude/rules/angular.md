@@ -14,7 +14,7 @@ paths:
 - Components make no HTTP calls. Put them in a typed service that uses `API_URL`. No `any`.
 - Load page data with `rxResource`, and read `value()` only after `hasValue()`, because it throws after an error. `match-page.ts` is the example to follow.
 - Pages that load data need loading (`role="status"`), empty and error (`role="alert"`) states. "Try again" disappears while loading, so move focus to a heading with `tabindex="-1"`.
-- Read a match id from the URL with `matchIdFromUrl`. A bad id and a 404 show the same not-found message.
+- Read an id from the URL with `idFromUrl` from `@shared/id-from-url`. A bad id and a 404 show the same not-found message.
 - When saving, disable submit while the request runs and show the server's message for 400, 404 and 409.
 - Forms that can lose work implement `HasUnsavedChanges`, use `unsavedChangesGuard`, and handle `beforeunload`.
 - Reuse what is in `shared/ui`: `MatchCard`, `MatchPhaseBadge`, `SeatMap`, `ConfirmDialog`. They take inputs and make no HTTP calls.

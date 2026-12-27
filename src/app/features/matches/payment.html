@@ -1,0 +1,116 @@
+<div class="mx-auto max-w-xl">
+  <h1 #title tabindex="-1" class="text-3xl font-bold">Payment</h1>
+
+  @if (request.isLoading()) {
+    <div role="status" class="mt-6 flex items-center gap-3">
+      <mat-progress-spinner mode="indeterminate" diameter="24" aria-hidden="true" />
+      Loading match…
+    </div>
+  } @else if (notFound()) {
+    <p class="mt-2 mb-6 text-on-surface-variant">
+      There is no match at this address. It may be mistyped.
+    </p>
+    <a matButton="filled" routerLink="/matches">See all matches</a>
+  } @else if (match(); as match) {
+    <p class="mt-2 text-lg">{{ match.homeTeam.name }} vs {{ match.awayTeam.name }}</p>
+    <p class="text-on-surface-variant">
+      <time [attr.datetime]="match.kickoff">{{ match.kickoff | cairoDate }}</time> (Cairo),
+      {{ match.stadium.name }}, {{ match.stadium.city }}
+    </p>
+
+    @if (started()) {
+      <p class="mt-6 mb-4">This match has started, so seats can no longer be reserved.</p>
+      <a matButton="filled" routerLink="/matches">See all matches</a>
+    } @else if (!seats().length) {
+      <p class="mt-6 mb-4">You have not chosen any seats yet.</p>
+      <a matButton="filled" [routerLink]="['/matches', match.id, 'reserve']">Choose seats</a>
+    } @else {
+      <h2 class="mt-6 text-xl font-bold">
+        {{ seats().length === 1 ? '1 seat' : seats().length + ' seats' }}
+      </h2>
+      <ul class="mt-2 flex flex-wrap gap-2" aria-label="Seats to reserve">
+        @for (seat of seats(); track seat) {
+          <li class="rounded-md bg-primary-container px-3 py-1 text-on-primary-container">
+            {{ seat }}
+          </li>
+        }
+      </ul>
+
+      <section class="mt-6 rounded-lg bg-secondary-container p-4 text-on-secondary-container">
+        <h2 class="font-bold">This payment is simulated</h2>
+        <p class="mt-1">
+          No money is taken. Do not enter a real card: use a test number such as 4242 4242 4242 4242
+          and any 4-digit PIN. The card details never leave this page.
+        </p>
+      </section>
+
+      <!-- Nothing here may look like a password or a real card form, or browsers offer to fill it in
+           or save it. The PIN is masked by style, not by its type. -->
+      <form
+        class="mt-6 flex flex-col gap-2"
+        autocomplete="off"
+        [formGroup]="form"
+        (ngSubmit)="pay(match.id)"
+      >
+        <div role="alert">
+          @if (error()) {
+            <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">
+              {{ error() }}
+            </p>
+          }
+        </div>
+        <mat-form-field appearance="outline">
+          <mat-label>Test card number</mat-label>
+          <input
+            matInput
+            formControlName="cardNumber"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="25"
+            required
+          />
+          <mat-error>Enter a card number of 16 digits.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>PIN</mat-label>
+          <input
+            matInput
+            class="[-webkit-text-security:disc]"
+            formControlName="pin"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="4"
+            required
+          />
+          <mat-error>Enter a PIN of 4 digits.</mat-error>
+        </mat-form-field>
+
+        <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
+        <button matButton="filled" type="submit" [disabled]="pending()" disabledInteractive>
+          {{ pending() ? 'Reserving…' : 'Pay and reserve' }}
+        </button>
+        <a
+          matButton
+          [routerLink]="['/matches', match.id, 'reserve']"
+          [queryParams]="seatsQuery()"
+          replaceUrl
+        >
+          Change seats
+        </a>
+      </form>
+    }
+  } @else {
+    <div role="alert" class="mt-6 rounded-lg bg-error-container p-4 text-on-error-container">
+      The match could not be loaded.
+    </div>
+    <!-- The button disappears while loading, so move focus somewhere that stays. -->
+    <button
+      matButton="outlined"
+      type="button"
+      class="mt-4"
+      (click)="request.reload(); title.focus()"
+    >
+      Try again
+    </button>
+  }
+</div>

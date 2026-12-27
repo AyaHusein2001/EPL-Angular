@@ -4,7 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 
 /** The `:id` in the URL, or undefined if it cannot be one. Call it where `inject()` works. */
-export function matchIdFromUrl(): Signal<number | undefined> {
+export function idFromUrl(): Signal<number | undefined> {
   return toSignal(
     inject(ActivatedRoute).paramMap.pipe(
       map((params) => {
