@@ -1,16 +1,24 @@
-import { Component, ElementRef, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Auth } from '@core/auth/auth';
+import { AccountMenu } from './account-menu';
 import { NAV_LINKS } from './nav-links';
 
 @Component({
   selector: 'app-header',
-  imports: [MatButton, MatIconButton, RouterLink, RouterLinkActive],
+  imports: [AccountMenu, MatButton, MatIconButton, RouterLink, RouterLinkActive],
   templateUrl: './header.html',
   host: { '(keydown.escape)': 'closeAndRefocus()' },
 })
 export class Header {
-  protected readonly links = NAV_LINKS;
+  private readonly auth = inject(Auth);
+
+  protected readonly user = this.auth.user;
+  protected readonly links = computed(() => {
+    const audience = this.auth.role() ?? 'guest';
+    return NAV_LINKS.filter((link) => link.audience.includes(audience));
+  });
 
   /** Only matters on small screens; the navigation is always visible on large ones. */
   protected readonly menuOpen = signal(false);

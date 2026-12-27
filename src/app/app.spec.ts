@@ -5,6 +5,7 @@ import { Title } from '@angular/platform-browser';
 import { Route, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { API_URL } from '@core/config/api-url';
+import { NAV_LINKS } from '@core/layout/nav-links';
 import { Role } from '@shared/models/user.model';
 import { signInAs } from '../testing/session';
 import { App } from './app';
@@ -58,6 +59,7 @@ describe('routes', () => {
     ['/auth/login', 'Log in', 'guest'],
     ['/auth/register', 'Register', 'guest'],
     ['/matches', 'Matches', 'guest'],
+    ['/matches/new', 'Add match', 'manager'],
     ['/stadiums', 'Stadiums', 'manager'],
     ['/reservations', 'My reservations', 'fan'],
     ['/profile', 'Profile', 'fan'],
@@ -73,7 +75,7 @@ describe('routes', () => {
   it.each<[Role | 'guest', string[]]>([
     ['guest', ['/', '/matches', '/auth/login', '/auth/register']],
     ['fan', ['/', '/matches', '/reservations', '/profile']],
-    ['manager', ['/', '/matches', '/stadiums', '/profile']],
+    ['manager', ['/', '/matches', '/matches/new', '/stadiums', '/profile']],
     ['administrator', ['/', '/matches', '/admin', '/profile']],
   ])('should let a %s open only %j', async (role, allowed) => {
     signInAs(role);
@@ -83,6 +85,7 @@ describe('routes', () => {
     for (const url of [
       '/',
       '/matches',
+      '/matches/new',
       '/stadiums',
       '/reservations',
       '/admin',
@@ -101,6 +104,18 @@ describe('routes', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Page not found');
     expect(TestBed.inject(Router).url).toBe('/nope');
   });
+
+  it.each<Role | 'guest'>(['guest', 'fan', 'manager', 'administrator'])(
+    'should only offer a %s links they can open',
+    async (role) => {
+      signInAs(role);
+      const harness = await RouterTestingHarness.create();
+      for (const { path } of NAV_LINKS.filter(({ audience }) => audience.includes(role))) {
+        await harness.navigateByUrl(path);
+        expect(TestBed.inject(Router).url).toBe(path);
+      }
+    },
+  );
 
   it('should lazy load every route', () => {
     const isLazy = (route: Route) => !!(route.loadChildren ?? route.loadComponent);
