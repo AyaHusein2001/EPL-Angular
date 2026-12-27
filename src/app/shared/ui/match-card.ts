@@ -1,5 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
+import { matchPhase } from '@shared/models/match-schedule';
 import { MatchDetails } from '@shared/models/match.model';
 import { CairoDate } from '@shared/pipes/cairo-date';
 
@@ -16,6 +17,13 @@ import { CairoDate } from '@shared/pipes/cairo-date';
           <span class="font-normal text-on-surface-variant">vs</span>
           {{ match().awayTeam.name }}
         </h3>
+        @if (phase() !== 'upcoming') {
+          <p
+            class="mt-2 w-fit rounded-full bg-secondary-container px-3 py-0.5 text-sm text-on-secondary-container first-letter:uppercase"
+          >
+            {{ phase() }}
+          </p>
+        }
         <p class="mt-2">
           <time [attr.datetime]="match().kickoff">{{ match().kickoff | cairoDate }}</time>
         </p>
@@ -28,4 +36,6 @@ import { CairoDate } from '@shared/pipes/cairo-date';
 })
 export class MatchCard {
   readonly match = input.required<MatchDetails>();
+
+  protected readonly phase = computed(() => matchPhase(this.match()));
 }

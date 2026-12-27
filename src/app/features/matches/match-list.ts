@@ -1,0 +1,110 @@
+import { Component, computed, inject } from '@angular/core';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { MatButton } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
+import { ActivatedRoute, Params, Router } from '@angular/router';
+import { MatchApi } from '@core/api/match-api';
+import { matchesIn, MatchPhase } from '@shared/models/match-schedule';
+import { MatchDetails } from '@shared/models/match.model';
+import { cairoDay } from '@shared/pipes/cairo-date';
+import { MatchCard } from '@shared/ui/match-card';
+import { isCalendarDate } from '@shared/validators/account-rules';
+
+const SECTIONS: { phase: MatchPhase; title: string }[] = [
+  { phase: 'upcoming', title: 'Upcoming' },
+  { phase: 'in progress', title: 'In progress' },
+  { phase: 'finished', title: 'Finished' },
+];
+
+interface Option {
+  id: number;
+  name: string;
+}
+
+/** The URL holds the filters, so refresh, back and shared links work without more code. */
+@Component({
+  selector: 'app-match-list',
+  imports: [
+    MatButton,
+    MatchCard,
+    MatFormFieldModule,
+    MatInput,
+    MatProgressSpinner,
+    MatSelectModule,
+  ],
+  templateUrl: './match-list.html',
+})
+export class MatchList {
+  private readonly matchApi = inject(MatchApi);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
+
+  protected readonly matches = rxResource({ stream: () => this.matchApi.list() });
+  private readonly all = computed(() => (this.matches.hasValue() ? this.matches.value() : []));
+
+  // Only teams and stadiums that have a match, so no choice is a dead end on its own.
+  protected readonly teams = computed(() =>
+    options(this.all().flatMap(({ homeTeam, awayTeam }) => [homeTeam, awayTeam])),
+  );
+  protected readonly stadiums = computed(() => options(this.all().map(({ stadium }) => stadium)));
+
+  // A value in the URL that matches nothing we offer is ignored, so the fields never hide a filter.
+  protected readonly team = computed(() => known(this.teams(), this.params().get('team')));
+  protected readonly stadium = computed(() => known(this.stadiums(), this.params().get('stadium')));
+  protected readonly date = computed(() => {
+    const date = this.params().get('date') ?? '';
+    return isCalendarDate(date) ? date : '';
+  });
+  protected readonly isFiltered = computed(() => !!(this.team() || this.stadium() || this.date()));
+
+  protected readonly found = computed(() => {
+    const [team, stadium, date] = [this.team(), this.stadium(), this.date()];
+    return this.all().filter(
+      (match) =>
+        (!team || match.homeTeamId === team || match.awayTeamId === team) &&
+        (!stadium || match.stadiumId === stadium) &&
+        (!date || cairoDay(match.kickoff) === date),
+    );
+  });
+  protected readonly sections = computed(() => {
+    const now = Date.now();
+    return SECTIONS.map(({ phase, title }) => ({
+      title,
+      matches: matchesIn<MatchDetails>(phase, this.found(), now),
+    })).filter(({ matches }) => matches.length);
+  });
+
+  protected setDate(date: string): void {
+    // While a year is typed, the browser reports dates such as 0002-05-10. Wait for the rest.
+    if (date && date < '1900') return;
+    this.setFilters({ date });
+  }
+
+  protected setFilters(filters: Params): void {
+    const queryParams = Object.fromEntries(
+      Object.entries(filters).map(([name, value]) => [name, value || null]),
+    );
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams,
+      queryParamsHandling: 'merge',
+    });
+  }
+}
+
+/** Unique, by name. */
+function options(items: Option[]): Option[] {
+  return [...new Map(items.map((item) => [item.id, item])).values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+}
+
+/** The id if it is one of the options, or 0 for no filter. */
+function known(items: Option[], id: string | null): number {
+  return items.find((item) => String(item.id) === id)?.id ?? 0;
+}

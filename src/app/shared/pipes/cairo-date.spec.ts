@@ -1,4 +1,4 @@
-import { CairoDate } from './cairo-date';
+import { CairoDate, cairoDay } from './cairo-date';
 
 describe('CairoDate', () => {
   const pipe = new CairoDate();
@@ -15,5 +15,13 @@ describe('CairoDate', () => {
 
   it('should convert from other time zones', () => {
     expect(pipe.transform('2027-01-10T23:30:00+00:00')).toContain('11 Jan 2027');
+  });
+});
+
+describe('cairoDay', () => {
+  it('should give the Cairo day, not the UTC day', () => {
+    expect(cairoDay('2027-01-10T21:59:00Z')).toBe('2027-01-10');
+    expect(cairoDay('2027-01-10T22:00:00Z')).toBe('2027-01-11');
+    expect(cairoDay('2027-07-10T21:00:00Z')).toBe('2027-07-11');
   });
 });

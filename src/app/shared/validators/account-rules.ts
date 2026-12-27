@@ -42,12 +42,17 @@ export function isStrongPassword(value: string): boolean {
   return value.length >= 8 && /\p{Ll}/u.test(value) && /\p{Lu}/u.test(value) && /\d/.test(value);
 }
 
-/** A real calendar date (`YYYY-MM-DD`) from 1900 up to yesterday in Cairo. */
-export function isPastBirthDate(value: string, now = new Date()): boolean {
+/** A real date written as `YYYY-MM-DD`. */
+export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   // Dates such as 30 February are either invalid or roll over to another day.
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** A real calendar date (`YYYY-MM-DD`) from 1900 up to yesterday in Cairo. */
+export function isPastBirthDate(value: string, now = new Date()): boolean {
+  if (!isCalendarDate(value)) return false;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(now);
   return value >= '1900-01-01' && value < today;
 }

@@ -11,6 +11,13 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
 });
 
+const dayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });
+
+/** The Cairo calendar date of an ISO date and time, as `YYYY-MM-DD`. */
+export function cairoDay(iso: string): string {
+  return dayFormatter.format(new Date(iso));
+}
+
 /** Shows an ISO date and time in Cairo time, wherever the user is. */
 @Pipe({ name: 'cairoDate' })
 export class CairoDate implements PipeTransform {
