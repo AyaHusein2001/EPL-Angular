@@ -1,27 +1,97 @@
 # EPL-Angular
 
-Match reservation system for the 2027 Egyptian Premier League season, built with Angular.
+A match reservation system for the 2027 Egyptian Premier League season. Fans browse matches, choose their seats on a live map of the stadium's VIP lounge and get a ticket number. Managers run the fixtures, and administrators approve the accounts.
+
+Built with Angular 22, Angular Material and Tailwind CSS, with a local REST API on JSON Server and Express that signs users in with JWT.
+
+> This is a demo project. No real tickets are sold and no payment is taken.
+
+![Home page with the stadium banner and the next matches](docs/screenshots/home.webp)
+
+| Choose seats                                                                         | My reservations                                                               |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| ![Seat map with vacant, reserved and selected seats](docs/screenshots/seat-map.webp) | ![Reservations shown as paper tickets](docs/screenshots/my-reservations.webp) |
+
+<details>
+<summary>More: the match list</summary>
+
+![Match list with filters for team, stadium and date](docs/screenshots/matches.webp)
+
+</details>
+
+## Features
+
+| Role              | What they can do                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Visitor**       | Browse and filter matches, see match details and vacant seats, register as a fan or a manager                       |
+| **Fan**           | Reserve one or more seats, go through a simulated payment, see their tickets, cancel up to 72 hours before kick-off |
+| **Manager**       | Add and edit matches, add stadiums and set the size of their VIP lounge, see seat status                            |
+| **Administrator** | Approve new accounts, search and remove users                                                                       |
+
+Every signed-in user can also edit their profile, photo and password.
+
+How it behaves:
+
+- **No double booking.** The API reserves all the chosen seats or none, and names the ones that were just taken.
+- **Live seats.** An open seat map updates every 3 seconds.
+- **No clashing matches.** A fan cannot reserve two matches that kick off less than 2 hours apart.
+- **Rules live on the server.** The API enforces every rule about access, seats and dates. The forms use the same rule files, so both always agree.
+- **Cairo time everywhere,** including Egyptian summer time.
+
+## Tech stack
+
+| Area    | Tools                                                     |
+| ------- | --------------------------------------------------------- |
+| App     | Angular 22, TypeScript, RxJS, signals, lazy-loaded routes |
+| Design  | Angular Material, Tailwind CSS 4                          |
+| API     | JSON Server, Express, JWT, bcrypt                         |
+| Tests   | Vitest for the app, the Node.js test runner for the API   |
+| Quality | ESLint, Prettier, Husky, lint-staged                      |
 
 ## Getting started
 
-Requires Node.js 24.15 or later in the 24.x line.
+You need [Node.js](https://nodejs.org) 24.15 or later in the 24.x line.
 
 ```bash
+git clone https://github.com/AyaHusein2001/EPL-Angular.git
+cd EPL-Angular
 npm install
 npm run env:init     # once: creates .env with a random JWT secret
 npm run start:api    # API at http://localhost:3000
-npm start            # app at http://localhost:4200, in a second terminal
 ```
 
-| Command                | Purpose                             |
-| ---------------------- | ----------------------------------- |
-| `npm run build`        | Production build into `dist/`       |
-| `npm test`             | Unit tests (Vitest)                 |
-| `npm run test:server`  | Type check and test the server code |
-| `npm run db:reset`     | Restore the seed data               |
-| `npm run lint`         | ESLint                              |
-| `npm run format`       | Format with Prettier                |
-| `npm run format:check` | Check formatting only               |
+Then, in a second terminal:
+
+```bash
+npm start            # app at http://localhost:4200
+```
+
+Open <http://localhost:4200> and log in with a demo account. The password is `Demo@2027` for all of them:
+
+| Username  | Role          |
+| --------- | ------------- |
+| `admin`   | Administrator |
+| `manager` | Manager       |
+| `fan1`    | Fan           |
+| `fan2`    | Fan           |
+
+They are for local demos only. An account you register yourself can log in after `admin` approves it.
+
+## Commands
+
+| Command                | Purpose                                         |
+| ---------------------- | ----------------------------------------------- |
+| `npm start`            | Run the app in development mode                 |
+| `npm run start:api`    | Run the API                                     |
+| `npm run build`        | Production build into `dist/`                   |
+| `npm test`             | Unit tests of the app (Vitest)                  |
+| `npm run test:server`  | Type check and test the server code             |
+| `npm run db:reset`     | Restore the seed data; restart the API after it |
+| `npm run lint`         | ESLint                                          |
+| `npm run format`       | Format with Prettier                            |
+| `npm run format:check` | Check formatting only                           |
+
+The production build calls the API at `/api` on its own address, so the server that hosts it must pass `/api` on to the API.
 
 ## Git hooks
 
@@ -42,6 +112,8 @@ src/
   environments/  Build-time settings, such as the API URL
 server/          Local API: JSON Server with JWT login, and its seed data
 ```
+
+### Conventions
 
 - Imports go one way: `features` → `core` → `shared`. Features do not import each other. ESLint enforces this.
 - Use the `@core/*`, `@shared/*` and `@features/*` aliases between folders, and relative paths inside a feature.
@@ -69,14 +141,7 @@ The API creates `server/db.json` the first time it starts. `npm run db:reset` re
 
 Match dates are set relative to the day you run it, so there is always a finished match, one within 3 days, later ones and two that overlap. Run it again when the dates feel old, and restart the API afterwards, because it keeps the data in memory.
 
-| Username  | Role          |
-| --------- | ------------- |
-| `admin`   | Administrator |
-| `manager` | Manager       |
-| `fan1`    | Fan           |
-| `fan2`    | Fan           |
-
-All four use the password `Demo@2027`. They are for local demos only.
+The demo accounts are listed in [Getting started](#getting-started).
 
 Match dates are stored as ISO 8601 with a time zone. Show them with the `cairoDate` pipe, which handles Egyptian summer time.
 
