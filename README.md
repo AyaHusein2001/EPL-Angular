@@ -49,6 +49,7 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - The app shell supplies the page container and the `<main>` element, so pages start with an `<h1>`.
 - Inject `API_URL` from `@core/config/api-url` for the API address. Do not import the environment files in features.
 - Read the signed-in user from the signals on `Auth` in `@core/auth/auth`. Nothing else should read or write the stored session.
+- HTTP interceptors add the token and show a message for 401, 403, connection and server errors. Features handle only what is specific to them, such as 400, 404 and 409.
 - File names follow the current Angular style guide: `match-list.ts`, not `match-list.component.ts`.
 
 ## Seed data

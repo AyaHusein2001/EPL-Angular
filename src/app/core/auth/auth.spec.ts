@@ -121,6 +121,30 @@ describe('Auth', () => {
     expectLoggedOut(auth);
   });
 
+  describe('requireLogin', () => {
+    it('should end the session and open login with the current page as return URL', async () => {
+      const auth = start();
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/matches?team=1');
+      logIn(auth);
+      auth.requireLogin();
+      await vi.waitFor(() =>
+        expect(router.parseUrl(router.url).queryParams).toEqual({ returnUrl: '/matches?team=1' }),
+      );
+      expect(router.url).toMatch(/^\/auth\/login\?/);
+      expectLoggedOut(auth);
+    });
+
+    it('should not make the login page its own return URL', async () => {
+      const auth = start();
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/auth/login?returnUrl=%2Fprofile');
+      auth.requireLogin();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(router.parseUrl(router.url).queryParams).toEqual({ returnUrl: '/profile' });
+    });
+  });
+
   describe('at startup', () => {
     const user = { id: 3, username: 'fan1', firstName: 'Salma', lastName: 'Adel', role: 'fan' };
 

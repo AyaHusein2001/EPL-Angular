@@ -1,7 +1,10 @@
+import { HttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Route, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { API_URL } from '@core/config/api-url';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { routes } from './app.routes';
@@ -19,6 +22,24 @@ describe('App', () => {
     expect(page.querySelector('header')).toBeTruthy();
     expect(page.querySelector('main h1')?.textContent).toContain('Egyptian Premier League');
     expect(page.querySelector('footer')).toBeTruthy();
+  });
+});
+
+describe('app configuration', () => {
+  it('should run the interceptors: a 401 opens login with a return URL', async () => {
+    TestBed.configureTestingModule({
+      providers: [...appConfig.providers, provideHttpClientTesting()],
+    });
+    await RouterTestingHarness.create('/profile');
+    const url = `${TestBed.inject(API_URL)}/reservations`;
+    TestBed.inject(HttpClient)
+      .get(url)
+      .subscribe({ error: () => undefined });
+    TestBed.inject(HttpTestingController)
+      .expectOne(url)
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    const router = TestBed.inject(Router);
+    await vi.waitFor(() => expect(router.url).toBe('/auth/login?returnUrl=%2Fprofile'));
   });
 });
 

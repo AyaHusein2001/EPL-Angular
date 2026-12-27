@@ -6,6 +6,8 @@ import { API_URL } from '@core/config/api-url';
 import { User } from '@shared/models/user.model';
 import { clearSession, restoreSession, saveSession, Session, SessionUser } from './session';
 
+const LOGIN_URL = '/auth/login';
+
 interface LoginResponse {
   token: string;
   user: User;
@@ -37,8 +39,21 @@ export class Auth {
   }
 
   logout(): void {
+    this.endSession();
+    void this.router.navigateByUrl('/');
+  }
+
+  /** Ends the session and opens the login page, which can then return to the current page. */
+  requireLogin(): void {
+    this.endSession();
+    // During a navigation, return to where the user was going, not where they were.
+    const returnUrl = String(this.router.currentNavigation()?.finalUrl ?? this.router.url);
+    if (returnUrl.startsWith(LOGIN_URL)) return;
+    void this.router.navigate([LOGIN_URL], { queryParams: { returnUrl } });
+  }
+
+  private endSession(): void {
     clearSession();
     this.session.set(null);
-    void this.router.navigateByUrl('/');
   }
 }
