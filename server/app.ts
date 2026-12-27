@@ -1,0 +1,105 @@
+import type { Application, ErrorRequestHandler, RequestHandler } from 'express';
+import jsonServer from 'json-server';
+import type { UserStore } from './auth.ts';
+import { allow, authenticate, currentUser, forbid, login, register, toPublicUser } from './auth.ts';
+import type { Database } from './db.model.ts';
+
+interface AppOptions {
+  /** Path of the JSON file, or the data itself to keep it in memory. */
+  data: string | Database;
+  jwtSecret: string;
+  logger?: boolean;
+}
+
+/**
+ * Builds the API. Access is denied unless a route below allows it, because JSON Server alone
+ * would expose everything, including password hashes at /db.
+ */
+export function createApp({ data, jwtSecret, logger = false }: AppOptions): Application {
+  const crud = jsonServer.router<Database>(data as Database);
+  const db = () => crud.db.getState();
+  const users: UserStore = {
+    all: () => db().users,
+    add: (user) => {
+      db().users.push(user);
+      crud.db.write();
+    },
+  };
+  const signedIn = authenticate(users, jwtSecret);
+
+  const app = jsonServer.create();
+  app.use(jsonServer.defaults({ logger, bodyParser: true }));
+  app.use(ignoreRelations);
+
+  app.post('/auth/register', register(users));
+  app.post('/auth/login', login(users, jwtSecret));
+
+  // Anyone can read these.
+  for (const collection of ['matches', 'teams', 'stadiums']) {
+    app.get([`/${collection}`, `/${collection}/:id`], crud);
+  }
+
+  // Managers maintain matches and stadiums.
+  app.post(['/matches', '/stadiums'], signedIn, allow('manager'), crud);
+  app.put('/matches/:id', signedIn, allow('manager'), crud);
+  app.patch('/matches/:id', signedIn, allow('manager'), crud);
+
+  // Users: administrators read all, everyone else only their own record.
+  app.get('/users', signedIn, allow('administrator'), (_req, res) => {
+    res.json(db().users.map(toPublicUser));
+  });
+  app.get('/users/:id', signedIn, (req, res) => {
+    const { id, role } = currentUser(res);
+    if (role !== 'administrator' && String(id) !== req.params['id']) {
+      forbid(res);
+      return;
+    }
+    const user = db().users.find((candidate) => String(candidate.id) === req.params['id']);
+    if (user) res.json(toPublicUser(user));
+    else notFound(res);
+  });
+
+  // Reservations: fans read their own. Writes stay closed here.
+  app.get('/reservations', signedIn, allow('fan'), (_req, res) => {
+    const { id } = currentUser(res);
+    res.json(db().reservations.filter((reservation) => reservation.userId === id));
+  });
+  app.get('/reservations/:id', signedIn, allow('fan'), (req, res) => {
+    const { id } = currentUser(res);
+    // Same answer for "not yours" and "does not exist", so ids cannot be probed.
+    const reservation = db().reservations.find(
+      (candidate) => String(candidate.id) === req.params['id'] && candidate.userId === id,
+    );
+    if (reservation) res.json(reservation);
+    else notFound(res);
+  });
+
+  // Everything else is closed.
+  app.use(['/matches', '/teams', '/stadiums', '/users', '/reservations'], signedIn, (_req, res) =>
+    forbid(res),
+  );
+  app.use((_req, res) => notFound(res));
+  app.use(handleError);
+  return app;
+}
+
+/** Drops JSON Server's relation parameters: `/matches?_embed=reservations` would leak bookings. */
+const ignoreRelations: RequestHandler = (req, _res, next) => {
+  delete req.query['_embed'];
+  delete req.query['_expand'];
+  next();
+};
+
+function notFound(res: Parameters<RequestHandler>[1]): void {
+  res.status(404).json({ message: 'Not found.' });
+}
+
+// Express recognises error handlers by their four parameters.
+const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (error.status >= 400 && error.status < 500) {
+    res.status(error.status).json({ message: 'The request could not be read.' });
+    return;
+  }
+  console.error(error);
+  res.status(500).json({ message: 'Something went wrong on the server.' });
+};

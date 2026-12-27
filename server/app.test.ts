@@ -1,0 +1,247 @@
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, beforeEach, describe, it } from 'node:test';
+import jwt from 'jsonwebtoken';
+import { createApp } from './app.ts';
+import type { Database } from './db.model.ts';
+import { createSeed, DEMO_PASSWORD } from './seed.ts';
+
+const SECRET = 'test-secret-that-is-long-enough-to-use';
+const NEW_USER = {
+  username: 'nour',
+  password: 'Secret@2027',
+  firstName: 'Nour',
+  lastName: 'Samy',
+  birthDate: '2000-01-01',
+  gender: 'female',
+  city: 'Cairo',
+  email: 'nour@example.com',
+  role: 'fan',
+};
+
+let data: Database;
+let server: Server;
+let base: string;
+
+async function call(
+  method: string,
+  path: string,
+  options: { token?: string; body?: unknown } = {},
+) {
+  const response = await fetch(base + path, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+    },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  const text = await response.text();
+  return { status: response.status, text, body: JSON.parse(text) };
+}
+
+async function tokenFor(username: string): Promise<string> {
+  const { body } = await call('POST', '/auth/login', {
+    body: { username, password: DEMO_PASSWORD },
+  });
+  return body.token;
+}
+
+describe('API', () => {
+  beforeEach(async () => {
+    server?.close();
+    data = createSeed(new Date());
+    server = createApp({ data, jwtSecret: SECRET }).listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  after(() => server.close());
+
+  describe('register', () => {
+    it('creates a pending user whatever status and id the client sends', async () => {
+      const { status, body } = await call('POST', '/auth/register', {
+        body: { ...NEW_USER, status: 'approved', id: 1 },
+      });
+      assert.equal(status, 201);
+      assert.equal(body.status, 'pending');
+      assert.equal(body.id, 5);
+    });
+
+    it('stores the password hashed and does not return it', async () => {
+      const { text } = await call('POST', '/auth/register', { body: NEW_USER });
+      assert.ok(!text.includes('password'));
+      assert.ok(!JSON.stringify(data).includes(NEW_USER.password));
+      assert.match(data.users.at(-1)!.passwordHash, /^\$2/);
+    });
+
+    it('accepts a manager but not an administrator or an unknown role', async () => {
+      for (const [role, expected] of [
+        ['manager', 201],
+        ['administrator', 400],
+        ['owner', 400],
+        [undefined, 400],
+      ]) {
+        const body = { ...NEW_USER, username: `user-${role}`, role };
+        assert.equal((await call('POST', '/auth/register', { body })).status, expected);
+      }
+    });
+
+    it('returns 409 for a username in use, ignoring case', async () => {
+      const body = { ...NEW_USER, username: 'FAN1' };
+      assert.equal((await call('POST', '/auth/register', { body })).status, 409);
+    });
+
+    it('returns 400 when a required field is missing', async () => {
+      const body = { ...NEW_USER, email: ' ' };
+      assert.equal((await call('POST', '/auth/register', { body })).status, 400);
+    });
+  });
+
+  describe('login', () => {
+    it('returns a token with user id, role and expiry', async () => {
+      const { status, body, text } = await call('POST', '/auth/login', {
+        body: { username: 'fan1', password: DEMO_PASSWORD },
+      });
+      const claims = jwt.verify(body.token, SECRET) as jwt.JwtPayload;
+      assert.equal(status, 200);
+      assert.equal(claims.sub, '3');
+      assert.equal(claims['role'], 'fan');
+      assert.ok(claims.exp! > Date.now() / 1000);
+      assert.ok(!text.includes('passwordHash'));
+    });
+
+    it('returns 401 for a wrong password, an unknown user and an empty body', async () => {
+      for (const body of [
+        { username: 'fan1', password: 'nope' },
+        { username: 'nobody', password: DEMO_PASSWORD },
+        {},
+      ]) {
+        assert.equal((await call('POST', '/auth/login', { body })).status, 401);
+      }
+    });
+
+    it('returns 403 for a pending user, but only with the right password', async () => {
+      await call('POST', '/auth/register', { body: NEW_USER });
+      const { username, password } = NEW_USER;
+      const pending = await call('POST', '/auth/login', { body: { username, password } });
+      assert.equal(pending.status, 403);
+      assert.match(pending.body.message, /approval/);
+      const wrong = await call('POST', '/auth/login', { body: { username, password: 'nope' } });
+      assert.equal(wrong.status, 401);
+    });
+  });
+
+  describe('tokens', () => {
+    it('rejects missing, malformed, expired, unsigned and foreign tokens', async () => {
+      const claims = { sub: '1', role: 'administrator' };
+      for (const token of [
+        undefined,
+        'rubbish',
+        jwt.sign(claims, SECRET, { expiresIn: -1 }),
+        jwt.sign(claims, 'another-secret-that-is-long-enough!!'),
+        jwt.sign(claims, '', { algorithm: 'none' }),
+      ]) {
+        assert.equal((await call('GET', '/users', { token })).status, 401);
+      }
+    });
+
+    it('trusts the stored role, not the one in the token', async () => {
+      const token = jwt.sign({ sub: '3', role: 'administrator' }, SECRET);
+      assert.equal((await call('GET', '/users', { token })).status, 403);
+    });
+  });
+
+  describe('access', () => {
+    let tokens: Record<'admin' | 'manager' | 'fan1', string>;
+    beforeEach(async () => {
+      tokens = {
+        admin: await tokenFor('admin'),
+        manager: await tokenFor('manager'),
+        fan1: await tokenFor('fan1'),
+      };
+    });
+
+    it('lets anyone read matches, teams and stadiums', async () => {
+      for (const path of ['/matches', '/matches/1', '/teams', '/stadiums', '/stadiums/1']) {
+        assert.equal((await call('GET', path)).status, 200, path);
+      }
+    });
+
+    it('lets only managers write matches and stadiums', async () => {
+      const writes: [string, string][] = [
+        ['POST', '/matches'],
+        ['PATCH', '/matches/1'],
+        ['PUT', '/matches/1'],
+        ['POST', '/stadiums'],
+      ];
+      for (const [method, path] of writes) {
+        const status = async (token?: string) =>
+          (await call(method, path, { token, body: { note: 'x' } })).status;
+        assert.equal(await status(), 401, path);
+        assert.equal(await status(tokens.fan1), 403, path);
+        assert.equal(await status(tokens.admin), 403, path);
+        assert.ok([200, 201].includes(await status(tokens.manager)), path);
+      }
+    });
+
+    it('lets only administrators list users, without password hashes', async () => {
+      const { status, body, text } = await call('GET', '/users', { token: tokens.admin });
+      assert.equal(status, 200);
+      assert.equal(body.length, 4);
+      assert.ok(!text.includes('passwordHash'));
+      assert.equal((await call('GET', '/users', { token: tokens.fan1 })).status, 403);
+      assert.equal((await call('GET', '/users', { token: tokens.manager })).status, 403);
+    });
+
+    it('lets fans read only their own user record', async () => {
+      const own = await call('GET', '/users/3', { token: tokens.fan1 });
+      assert.equal(own.status, 200);
+      assert.ok(!own.text.includes('passwordHash'));
+      assert.equal((await call('GET', '/users/4', { token: tokens.fan1 })).status, 403);
+    });
+
+    it('lets fans read only their own reservations, whatever they ask for', async () => {
+      const { body } = await call('GET', '/reservations?userId=4', { token: tokens.fan1 });
+      assert.deepEqual([...new Set(body.map((r: { userId: number }) => r.userId))], [3]);
+      assert.equal((await call('GET', '/reservations/1', { token: tokens.fan1 })).status, 200);
+      assert.equal((await call('GET', '/reservations/4', { token: tokens.fan1 })).status, 404);
+      assert.equal((await call('GET', '/reservations')).status, 401);
+    });
+
+    it('closes every other route', async () => {
+      const attempts: [string, string][] = [
+        ['POST', '/reservations'],
+        ['DELETE', '/reservations/1'],
+        ['PATCH', '/users/3'],
+        ['DELETE', '/users/4'],
+        ['DELETE', '/matches/1'],
+        ['POST', '/teams'],
+        ['GET', '/matches/3/reservations'],
+        ['GET', '/users/4/reservations'],
+        ['GET', '/USERS/4/'],
+        ['GET', '/db'],
+      ];
+      const before = JSON.stringify(data);
+      for (const [method, path] of attempts) {
+        for (const token of [undefined, tokens.fan1]) {
+          const { status } = await call(method, path, {
+            token,
+            body: method === 'GET' ? undefined : { role: 'administrator' },
+          });
+          assert.ok([401, 403, 404].includes(status), `${method} ${path} gave ${status}`);
+        }
+      }
+      assert.equal(JSON.stringify(data), before);
+    });
+
+    it('does not leak reservations or users through JSON Server relations', async () => {
+      for (const query of ['_embed=reservations', '_embed[]=reservations', '_expand=user']) {
+        for (const path of ['/matches', '/matches/3']) {
+          const { text } = await call('GET', `${path}?${query}`);
+          assert.ok(!text.includes('ticketNumber') && !text.includes('passwordHash'), query);
+        }
+      }
+    });
+  });
+});

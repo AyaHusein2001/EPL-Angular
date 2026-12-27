@@ -8,7 +8,9 @@ Requires Node.js 24.15 or later in the 24.x line.
 
 ```bash
 npm install
-npm start        # http://localhost:4200
+npm run env:init     # once: creates .env with a random JWT secret
+npm run start:api    # API at http://localhost:3000
+npm start            # app at http://localhost:4200, in a second terminal
 ```
 
 | Command                | Purpose                             |
@@ -31,7 +33,7 @@ src/
     features/    One folder per area: home, auth, matches, stadiums,
                  reservations, profile, admin
   environments/  Build-time settings, such as the API URL
-server/          Seed data and scripts for the local API
+server/          Local API: JSON Server with JWT login, and its seed data
 ```
 
 - Imports go one way: `features` → `core` → `shared`. Features do not import each other. ESLint enforces this.
@@ -42,9 +44,9 @@ server/          Seed data and scripts for the local API
 
 ## Seed data
 
-`npm run db:reset` writes `server/db.json`, replacing any changes. The file is not committed.
+The API creates `server/db.json` the first time it starts. `npm run db:reset` restores it, replacing any changes. The file is not committed.
 
-Match dates are set relative to the day you run it, so there is always a finished match, one within 3 days, later ones and two that overlap. Run it again when the dates feel old.
+Match dates are set relative to the day you run it, so there is always a finished match, one within 3 days, later ones and two that overlap. Run it again when the dates feel old, and restart the API afterwards, because it keeps the data in memory.
 
 | Username  | Role          |
 | --------- | ------------- |
@@ -56,6 +58,22 @@ Match dates are set relative to the day you run it, so there is always a finishe
 All four use the password `Demo@2027`. They are for local demos only.
 
 Match dates are stored as ISO 8601 with a time zone. Show them with the `cairoDate` pipe, which handles Egyptian summer time.
+
+## API
+
+Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are returned as `{ "message": "..." }`.
+
+| Route                                              | Who can use it                         |
+| -------------------------------------------------- | -------------------------------------- |
+| `POST /auth/register`, `POST /auth/login`          | Anyone                                 |
+| `GET /matches`, `/teams`, `/stadiums` (and `/:id`) | Anyone                                 |
+| `POST /matches`, `PUT` or `PATCH /matches/:id`     | Managers                               |
+| `POST /stadiums`                                   | Managers                               |
+| `GET /users`                                       | Administrators                         |
+| `GET /users/:id`                                   | Administrators, or the user themselves |
+| `GET /reservations` (and `/:id`)                   | Fans, for their own reservations       |
+
+Login returns `{ token, user }`. Send the token as `Authorization: Bearer <token>`. It lasts 2 hours and holds the user id (`sub`), `role` and expiry (`exp`).
 
 ## Styling
 
