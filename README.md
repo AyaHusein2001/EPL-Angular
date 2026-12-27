@@ -51,6 +51,7 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - Read and write matches, teams and stadiums through `MatchApi`, `TeamApi` and `StadiumApi` in `@core/api`. Match reads already include the teams and the stadium. Components never call `HttpClient`.
 - Rules for personal data (password strength, email, birth date, governorates) are in `shared/validators/account-rules.ts`, which the forms and the API both use.
 - Rules for matches (future kick-off, three different officials) are in `shared/validators/match-rules.ts`, also used by both.
+- Rules for stadiums (at most 20 rows of 30 seats) are in `shared/validators/stadium-rules.ts`, also used by both.
 - Turn a date and time typed by the user into ISO 8601 with `cairoToIso` from `shared/models/cairo-time.ts`. It is always read as Cairo time.
 - Read the signed-in user from the signals on `Auth` in `@core/auth/auth`. Nothing else should read or write the stored session.
 - Protect routes with `authGuard` (any signed-in user), `guestGuard` or `roleGuard`, which reads `data.roles`. Guards only shape the UI; the API enforces access.
@@ -77,7 +78,7 @@ Match dates are stored as ISO 8601 with a time zone. Show them with the `cairoDa
 
 ## API
 
-Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are returned as `{ "message": "..." }`. Creating or updating a match returns 400 when it breaks a rule. Updating returns 409 when the match is finished, or when its stadium would change after seats are reserved.
+Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are returned as `{ "message": "..." }`. Creating or updating a match, or adding a stadium, returns 400 when it breaks a rule. Adding a stadium returns 409 when its name is in use. Updating a match returns 409 when the match is finished, or when its stadium would change after seats are reserved.
 
 | Route                                               | Who can use it                         |
 | --------------------------------------------------- | -------------------------------------- |

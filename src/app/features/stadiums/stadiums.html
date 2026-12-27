@@ -1,0 +1,49 @@
+<h1 class="mb-6 text-3xl font-bold">Stadiums</h1>
+
+<div class="grid items-start gap-10 lg:grid-cols-2">
+  <section aria-labelledby="add-stadium">
+    <h2 id="add-stadium" class="mb-1 text-2xl font-bold">Add stadium</h2>
+    <p class="mb-4 text-on-surface-variant">All fields are required.</p>
+    <app-stadium-form (added)="show($event)" />
+  </section>
+
+  <section aria-labelledby="all-stadiums">
+    <h2 #heading id="all-stadiums" tabindex="-1" class="mb-4 text-2xl font-bold">All stadiums</h2>
+
+    @if (request.isLoading()) {
+      <div role="status" class="flex items-center gap-3">
+        <mat-progress-spinner mode="indeterminate" diameter="24" aria-hidden="true" />
+        Loading stadiums…
+      </div>
+    } @else if (request.error()) {
+      <div role="alert" class="rounded-lg bg-error-container p-4 text-on-error-container">
+        The stadiums could not be loaded.
+      </div>
+      <!-- The button disappears while loading, so move focus somewhere that stays. -->
+      <button
+        matButton="outlined"
+        type="button"
+        class="mt-4"
+        (click)="request.reload(); heading.focus()"
+      >
+        Try again
+      </button>
+    } @else {
+      <ul class="divide-y divide-outline-variant">
+        @for (stadium of stadiums(); track stadium.id) {
+          <li class="py-3">
+            <h3 class="font-medium">{{ stadium.name }}</h3>
+            <p class="text-on-surface-variant">
+              {{ stadium.city }}. VIP lounge: {{ stadium.rows }} × {{ stadium.seatsPerRow }} ({{
+                stadium.rows * stadium.seatsPerRow
+              }}
+              seats)
+            </p>
+          </li>
+        } @empty {
+          <li class="text-on-surface-variant">There are no stadiums yet.</li>
+        }
+      </ul>
+    }
+  </section>
+</div>

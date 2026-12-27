@@ -1,0 +1,85 @@
+<form
+  class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2"
+  [formGroup]="form"
+  (ngSubmit)="submit()"
+>
+  <div role="alert" class="sm:col-span-2">
+    @if (error()) {
+      <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">{{ error() }}</p>
+    }
+  </div>
+
+  <mat-form-field appearance="outline" class="sm:col-span-2">
+    <mat-label>Name</mat-label>
+    <input matInput formControlName="name" autocomplete="off" required />
+    <mat-error>
+      @if (form.controls.name.hasError('taken')) {
+        A stadium with this name already exists.
+      } @else {
+        Enter the name of the stadium.
+      }
+    </mat-error>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="sm:col-span-2">
+    <mat-label>City</mat-label>
+    <input matInput formControlName="city" autocomplete="off" required />
+    <mat-error>Enter the city.</mat-error>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Rows</mat-label>
+    <input
+      matInput
+      type="number"
+      inputmode="numeric"
+      formControlName="rows"
+      min="1"
+      [max]="maxRows"
+      required
+    />
+    <mat-hint>From 1 to {{ maxRows }}</mat-hint>
+    <mat-error>Enter a whole number from 1 to {{ maxRows }}.</mat-error>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Seats per row</mat-label>
+    <input
+      matInput
+      type="number"
+      inputmode="numeric"
+      formControlName="seatsPerRow"
+      min="1"
+      [max]="maxSeatsPerRow"
+      required
+    />
+    <mat-hint>From 1 to {{ maxSeatsPerRow }}</mat-hint>
+    <mat-error>Enter a whole number from 1 to {{ maxSeatsPerRow }}.</mat-error>
+  </mat-form-field>
+
+  <div class="mb-4 rounded-lg bg-surface-container p-4 text-on-surface sm:col-span-2">
+    <h3 class="font-medium">VIP lounge preview</h3>
+    <p role="status" class="mt-1 text-on-surface-variant">
+      @if (lounge(); as lounge) {
+        Total capacity: {{ lounge.rows * lounge.seatsPerRow }} seats
+      } @else {
+        Enter the rows and seats per row to see the layout.
+      }
+    </p>
+    @if (lounge(); as lounge) {
+      <app-lounge-preview class="mt-3" [rows]="lounge.rows" [seatsPerRow]="lounge.seatsPerRow" />
+    }
+  </div>
+
+  <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
+  <button
+    matButton="filled"
+    type="submit"
+    class="sm:col-span-2"
+    [disabled]="pending()"
+    disabledInteractive
+  >
+    {{ pending() ? 'Saving…' : 'Add stadium' }}
+  </button>
+  <p role="status" class="sm:col-span-2">{{ success() }}</p>
+</form>

@@ -30,6 +30,8 @@ const NEW_MATCH = {
   linesmen: ['Tarek Adel', 'Hany Fouad'],
 };
 
+const NEW_STADIUM = { name: 'Aswan Stadium', city: 'Aswan', rows: 20, seatsPerRow: 30 };
+
 let data: Database;
 let server: Server;
 let base: string;
@@ -273,6 +275,52 @@ describe('API', () => {
     });
   });
 
+  describe('create stadium', () => {
+    let token: string;
+    beforeEach(async () => {
+      token = await tokenFor('manager');
+    });
+    const post = (body?: unknown) => call('POST', '/stadiums', { token, body });
+
+    it('saves the stadium with its own id and only the known fields', async () => {
+      const { status, body } = await post({ ...NEW_STADIUM, id: 1, note: 'x', city: ' Aswan ' });
+      assert.equal(status, 201);
+      assert.deepEqual(body, { id: 6, ...NEW_STADIUM });
+      assert.deepEqual((await call('GET', '/stadiums/6')).body, { id: 6, ...NEW_STADIUM });
+    });
+
+    it('returns 400 for missing or invalid details, and saves nothing', async () => {
+      for (const wrong of [
+        ...Object.keys(NEW_STADIUM).map((field) => ({ [field]: undefined })),
+        { name: ' ' },
+        { city: 5 },
+        { rows: 0 },
+        { rows: 21 },
+        { rows: 2.5 },
+        { rows: '5' },
+        { seatsPerRow: -1 },
+        { seatsPerRow: 31 },
+      ]) {
+        const { status } = await post({ ...NEW_STADIUM, ...wrong });
+        assert.equal(status, 400, JSON.stringify(wrong));
+      }
+      assert.equal((await post()).status, 400);
+      assert.equal(data.stadiums.length, 5);
+    });
+
+    it('returns 409 for a name in use, ignoring case and extra spaces', async () => {
+      const { status } = await post({ ...NEW_STADIUM, name: ' suez  STADIUM' });
+      assert.equal(status, 409);
+      assert.equal(data.stadiums.length, 5);
+    });
+
+    it('lets a match use the new stadium at once', async () => {
+      const { id } = (await post(NEW_STADIUM)).body;
+      const body = { ...NEW_MATCH, stadiumId: id };
+      assert.equal((await call('POST', '/matches', { token, body })).status, 201);
+    });
+  });
+
   describe('access', () => {
     let tokens: Record<'admin' | 'manager' | 'fan1', string>;
     beforeEach(async () => {
@@ -293,7 +341,7 @@ describe('API', () => {
       const writes: [string, string, object][] = [
         ['POST', '/matches', NEW_MATCH],
         ['PUT', '/matches/5', NEW_MATCH],
-        ['POST', '/stadiums', { note: 'x' }],
+        ['POST', '/stadiums', NEW_STADIUM],
       ];
       for (const [method, path, body] of writes) {
         const status = async (token?: string) => (await call(method, path, { token, body })).status;

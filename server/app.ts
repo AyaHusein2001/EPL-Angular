@@ -5,6 +5,8 @@ import { allow, authenticate, currentUser, forbid, login, register, toPublicUser
 import type { Database } from './db.model.ts';
 import type { MatchStore } from './matches.ts';
 import { createMatch, listReservedSeats, updateMatch } from './matches.ts';
+import type { StadiumStore } from './stadiums.ts';
+import { createStadium } from './stadiums.ts';
 
 interface AppOptions {
   /** Path of the JSON file, or the data itself to keep it in memory. */
@@ -39,6 +41,13 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
       crud.db.write();
     },
   };
+  const stadiums: StadiumStore = {
+    all: () => db().stadiums,
+    add: (stadium) => {
+      db().stadiums.push(stadium);
+      crud.db.write();
+    },
+  };
   const signedIn = authenticate(users, jwtSecret);
 
   const app = jsonServer.create();
@@ -55,7 +64,7 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
 
   // Managers maintain matches and stadiums.
   app.post('/matches', signedIn, allow('manager'), createMatch(matches));
-  app.post('/stadiums', signedIn, allow('manager'), crud);
+  app.post('/stadiums', signedIn, allow('manager'), createStadium(stadiums));
   app.put('/matches/:id', signedIn, allow('manager'), updateMatch(matches));
   app.get('/matches/:id/seats', signedIn, allow('manager'), listReservedSeats(matches));
 
