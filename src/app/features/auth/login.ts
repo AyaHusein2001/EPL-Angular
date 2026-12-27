@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { form, FormField, FormRoot, required } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
@@ -20,7 +20,8 @@ import { AuthFrame } from './auth-frame';
     MatButton,
     MatFormFieldModule,
     MatInput,
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     RouterLink,
   ],
   templateUrl: './login.html',
@@ -30,32 +31,32 @@ export class Login {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    username: ['', Validators.required],
-    password: ['', Validators.required],
-  });
-  protected readonly pending = signal(false);
+  private readonly model = signal({ username: '', password: '' });
   protected readonly error = signal('');
-
-  protected async submit(): Promise<void> {
-    // The Enter key can submit even while the button is disabled.
-    if (this.form.invalid || this.pending()) return;
-
-    const { username, password } = this.form.getRawValue();
-    this.pending.set(true);
-    this.error.set('');
-    let role: SessionUser['role'];
-    try {
-      ({ role } = await firstValueFrom(this.auth.login(username, password)));
-    } catch (e) {
-      this.error.set(loginError((e as HttpErrorResponse).status));
-      return;
-    } finally {
-      this.pending.set(false);
-    }
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    void this.router.navigateByUrl(entryUrl(role, returnUrl), { replaceUrl: true });
-  }
+  protected readonly form = form(
+    this.model,
+    (path) => {
+      required(path.username);
+      required(path.password);
+    },
+    {
+      submission: {
+        action: async () => {
+          this.error.set('');
+          const { username, password } = this.model();
+          let role: SessionUser['role'];
+          try {
+            ({ role } = await firstValueFrom(this.auth.login(username, password)));
+          } catch (e) {
+            this.error.set(loginError((e as HttpErrorResponse).status));
+            return;
+          }
+          const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+          void this.router.navigateByUrl(entryUrl(role, returnUrl), { replaceUrl: true });
+        },
+      },
+    },
+  );
 }
 
 /** Connection and server errors return nothing, because the error interceptor shows them. */

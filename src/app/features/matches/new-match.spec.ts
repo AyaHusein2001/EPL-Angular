@@ -110,7 +110,7 @@ describe('NewMatch', () => {
     for (const label of [...Object.keys(CHOICES), ...Object.keys(TEXT)]) {
       expect(await errorsOf(label), label).toHaveLength(1);
     }
-    expect(document.activeElement?.getAttribute('formcontrolname')).toBe('homeTeamId');
+    expect(document.activeElement?.closest('mat-form-field')?.textContent).toContain('Home team');
     expect(create).not.toHaveBeenCalled();
   });
 

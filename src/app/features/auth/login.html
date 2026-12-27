@@ -2,7 +2,7 @@
   <div class="mx-auto w-full max-w-md">
     <h1 class="mb-6 text-3xl font-bold">Log in</h1>
 
-    <form class="flex flex-col gap-2" [formGroup]="form" (ngSubmit)="submit()">
+    <form class="flex flex-col gap-2" [formRoot]="form">
       <div role="alert">
         @if (error()) {
           <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">
@@ -15,7 +15,7 @@
         <mat-label>Username</mat-label>
         <input
           matInput
-          formControlName="username"
+          [formField]="form.username"
           autocomplete="username"
           autocapitalize="none"
           spellcheck="false"
@@ -28,16 +28,18 @@
         <input
           matInput
           type="password"
-          formControlName="password"
+          [formField]="form.password"
           autocomplete="current-password"
         />
         <mat-error>Enter your password.</mat-error>
       </mat-form-field>
 
       <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
-      <button matButton="filled" type="submit" [disabled]="pending()" disabledInteractive>
+      <button matButton="filled" type="submit" [disabled]="form().submitting()" disabledInteractive>
         <span class="flex items-center gap-2"
-          ><app-icon class="size-5" name="login" />{{ pending() ? 'Logging in…' : 'Log in' }}</span
+          ><app-icon class="size-5" name="login" />{{
+            form().submitting() ? 'Logging in…' : 'Log in'
+          }}</span
         >
       </button>
     </form>

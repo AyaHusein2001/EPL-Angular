@@ -81,7 +81,7 @@ describe('Register', () => {
       'City',
       'Register as',
     ]);
-    expect(document.activeElement?.getAttribute('formControlName')).toBe('username');
+    expect(document.activeElement?.getAttribute('name')).toBe('register.username');
   });
 
   it.each([
@@ -149,7 +149,7 @@ describe('Register', () => {
     backend.expectOne(URL).flush({ message: 'x' }, { status: 409, statusText: 'Conflict' });
     await fixture.whenStable();
     expect(await errorsOf('Username')).toEqual(['This username is already in use.']);
-    expect(document.activeElement?.getAttribute('formControlName')).toBe('username');
+    expect(document.activeElement?.getAttribute('name')).toBe('register.username');
     await type('Username', 'nour2');
     expect(await errorsOf('Username')).toEqual([]);
   });

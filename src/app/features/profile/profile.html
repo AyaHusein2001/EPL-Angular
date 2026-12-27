@@ -13,11 +13,7 @@
     <button matButton="outlined" type="button" class="mt-4" (click)="retry()">Try again</button>
   } @else if (request.hasValue()) {
     <app-profile-photo class="mb-8 block" />
-    <form
-      class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2"
-      [formGroup]="form"
-      (ngSubmit)="save(request.value().id)"
-    >
+    <form class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2" [formRoot]="form">
       <div role="alert" class="sm:col-span-2">
         @if (error()) {
           <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">
@@ -40,13 +36,13 @@
 
       <mat-form-field appearance="outline">
         <mat-label>First name</mat-label>
-        <input matInput formControlName="firstName" autocomplete="given-name" />
+        <input matInput [formField]="form.firstName" autocomplete="given-name" />
         <mat-error>Enter your first name.</mat-error>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
         <mat-label>Last name</mat-label>
-        <input matInput formControlName="lastName" autocomplete="family-name" />
+        <input matInput [formField]="form.lastName" autocomplete="family-name" />
         <mat-error>Enter your last name.</mat-error>
       </mat-form-field>
 
@@ -54,18 +50,17 @@
         <mat-label>Birth date</mat-label>
         <input
           matInput
-          formControlName="birthDate"
+          [formField]="$any(form.birthDate)"
           autocomplete="bday"
           placeholder="DD/MM/YYYY"
-          min="1900-01-01"
-          [max]="yesterday"
+          [matDatepickerFilter]="birthDateFilter"
           [matDatepicker]="birthDayPicker"
         />
         <mat-datepicker-toggle matIconSuffix [for]="birthDayPicker" />
         <!-- Starts with the years, because a birthday is many months back. -->
         <mat-datepicker #birthDayPicker startView="multi-year" />
         <mat-error>
-          @if (form.controls.birthDate.hasError('required')) {
+          @if (form.birthDate().getError('required')) {
             Enter your full birth date.
           } @else {
             Enter a birth date in the past.
@@ -75,7 +70,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Gender</mat-label>
-        <mat-select formControlName="gender">
+        <mat-select [formField]="form.gender">
           <mat-option value="female">Female</mat-option>
           <mat-option value="male">Male</mat-option>
         </mat-select>
@@ -84,7 +79,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>City</mat-label>
-        <mat-select formControlName="city">
+        <mat-select [formField]="form.city">
           @for (governorate of governorates; track governorate) {
             <mat-option [value]="governorate">{{ governorate }}</mat-option>
           }
@@ -94,7 +89,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Address (optional)</mat-label>
-        <input matInput formControlName="address" autocomplete="street-address" />
+        <input matInput [formField]="form.address" autocomplete="street-address" />
       </mat-form-field>
 
       <!-- One button that stays in place, so it keeps the keyboard focus. -->
@@ -114,11 +109,11 @@
           <input
             matInput
             type="password"
-            formControlName="currentPassword"
+            [formField]="form.currentPassword"
             autocomplete="current-password"
           />
           <mat-error>
-            @if (form.controls.currentPassword.hasError('wrong')) {
+            @if (form.currentPassword().getError('wrong')) {
               This is not your current password.
             } @else {
               Enter your current password.
@@ -131,7 +126,7 @@
           <input
             matInput
             type="password"
-            formControlName="newPassword"
+            [formField]="form.newPassword"
             autocomplete="new-password"
           />
           <mat-hint>8 or more characters, with a small letter, a capital and a number.</mat-hint>
@@ -145,11 +140,11 @@
           <input
             matInput
             type="password"
-            formControlName="confirmPassword"
+            [formField]="form.confirmPassword"
             autocomplete="new-password"
           />
           <mat-error>
-            @if (form.controls.confirmPassword.hasError('required')) {
+            @if (form.confirmPassword().getError('required')) {
               Enter the new password again.
             } @else {
               The passwords do not match.
@@ -162,10 +157,10 @@
         matButton="filled"
         type="submit"
         class="sm:col-span-2"
-        [disabled]="pending()"
+        [disabled]="form().submitting()"
         disabledInteractive
       >
-        {{ pending() ? 'Saving…' : 'Save changes' }}
+        {{ form().submitting() ? 'Saving…' : 'Save changes' }}
       </button>
     </form>
   }

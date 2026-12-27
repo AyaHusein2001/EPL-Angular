@@ -1,6 +1,4 @@
-import { FormControl, FormGroup } from '@angular/forms';
 import { GOVERNORATES, isEmail, isPastBirthDate, isStrongPassword } from './account-rules';
-import { emailFormat, notBlank, sameAs } from './account-validators';
 
 describe('account rules', () => {
   it('should list the 27 governorates once each', () => {
@@ -43,28 +41,5 @@ describe('account rules', () => {
   ])('should check the birth date %s on 10 January 2027 in Cairo: %s', (value, expected) => {
     // Still 9 January in UTC.
     expect(isPastBirthDate(value, new Date('2027-01-09T22:30:00Z'))).toBe(expected);
-  });
-});
-
-describe('account validators', () => {
-  it('should leave empty values to the required validator', () => {
-    expect(emailFormat(new FormControl(''))).toBeNull();
-    expect(emailFormat(new FormControl('nope'))).toEqual({ email: true });
-  });
-
-  it('should reject blank text', () => {
-    expect(notBlank(new FormControl('  '))).toEqual({ required: true });
-    expect(notBlank(new FormControl(' a '))).toBeNull();
-  });
-
-  it('should compare two controls', () => {
-    const group = new FormGroup({
-      password: new FormControl('a'),
-      confirm: new FormControl('b', sameAs('password')),
-    });
-    group.controls.confirm.updateValueAndValidity();
-    expect(group.controls.confirm.errors).toEqual({ mismatch: true });
-    group.controls.confirm.setValue('a');
-    expect(group.controls.confirm.errors).toBeNull();
   });
 });

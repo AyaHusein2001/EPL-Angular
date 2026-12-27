@@ -47,12 +47,7 @@
 
       <!-- Nothing here may look like a password or a real card form, or browsers offer to fill it in
            or save it. The PIN is masked by style, not by its type. -->
-      <form
-        class="mt-6 flex flex-col gap-2"
-        autocomplete="off"
-        [formGroup]="form"
-        (ngSubmit)="pay(match.id)"
-      >
+      <form class="mt-6 flex flex-col gap-2" autocomplete="off" [formRoot]="form">
         <div role="alert">
           @if (error()) {
             <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">
@@ -62,14 +57,7 @@
         </div>
         <mat-form-field appearance="outline">
           <mat-label>Test card number</mat-label>
-          <input
-            matInput
-            formControlName="cardNumber"
-            inputmode="numeric"
-            autocomplete="off"
-            maxlength="25"
-            required
-          />
+          <input matInput [formField]="form.cardNumber" inputmode="numeric" autocomplete="off" />
           <mat-error>Enter a card number of 16 digits.</mat-error>
         </mat-form-field>
         <mat-form-field appearance="outline">
@@ -77,18 +65,21 @@
           <input
             matInput
             class="[-webkit-text-security:disc]"
-            formControlName="pin"
+            [formField]="form.pin"
             inputmode="numeric"
             autocomplete="off"
-            maxlength="4"
-            required
           />
           <mat-error>Enter a PIN of 4 digits.</mat-error>
         </mat-form-field>
 
         <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
-        <button matButton="filled" type="submit" [disabled]="pending()" disabledInteractive>
-          {{ pending() ? 'Reserving…' : 'Pay and reserve' }}
+        <button
+          matButton="filled"
+          type="submit"
+          [disabled]="form().submitting()"
+          disabledInteractive
+        >
+          {{ form().submitting() ? 'Reserving…' : 'Pay and reserve' }}
         </button>
         <a
           matButton

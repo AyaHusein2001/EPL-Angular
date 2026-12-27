@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { form, FormField, FormRoot, required, TreeValidationResult } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -18,12 +17,10 @@ import {
   pastBirthDate,
   sameAs,
   strongPassword,
-} from '@shared/validators/account-validators';
+} from '@shared/validators/field-validators';
 import { Icon } from '@shared/ui/icon';
 import { AuthFrame } from './auth-frame';
 import { RegistrationApi } from './registration-api';
-
-const REQUIRED_TEXT = [Validators.required, notBlank];
 
 @Component({
   selector: 'app-register',
@@ -35,7 +32,8 @@ const REQUIRED_TEXT = [Validators.required, notBlank];
     MatFormFieldModule,
     MatInput,
     MatSelectModule,
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     RouterLink,
   ],
   templateUrl: './register.html',
@@ -43,75 +41,85 @@ const REQUIRED_TEXT = [Validators.required, notBlank];
 })
 export class Register {
   private readonly api = inject(RegistrationApi);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly successHeading = viewChild<ElementRef<HTMLElement>>('successHeading');
 
   protected readonly governorates = GOVERNORATES;
-  protected readonly yesterday = yesterday();
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    username: ['', REQUIRED_TEXT],
-    email: ['', [...REQUIRED_TEXT, emailFormat]],
-    password: ['', [Validators.required, strongPassword]],
-    confirmPassword: ['', [Validators.required, sameAs('password')]],
-    firstName: ['', REQUIRED_TEXT],
-    lastName: ['', REQUIRED_TEXT],
-    birthDate: ['', [Validators.required, pastBirthDate]],
-    gender: ['' as Gender | '', Validators.required],
-    city: ['', Validators.required],
+  /** The date picker takes only the days a birth date can be. */
+  protected readonly birthDateFilter = (day: string | null): boolean =>
+    !!day && day >= '1900-01-01' && day <= yesterday();
+  private readonly model = signal({
+    username: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    firstName: '',
+    lastName: '',
+    birthDate: null as string | null,
+    gender: '' as Gender | '',
+    city: '',
     address: '',
-    role: ['' as RegistrationRole | '', Validators.required],
+    role: '' as RegistrationRole | '',
   });
-  protected readonly pending = signal(false);
   protected readonly error = signal('');
   protected readonly registered = signal(false);
+  protected readonly form = form(
+    this.model,
+    (path) => {
+      for (const text of [path.username, path.email, path.firstName, path.lastName]) {
+        required(text);
+        notBlank(text);
+      }
+      emailFormat(path.email);
+      required(path.password);
+      strongPassword(path.password);
+      required(path.confirmPassword);
+      sameAs(path.confirmPassword, path.password);
+      required(path.birthDate);
+      pastBirthDate(path.birthDate);
+      required(path.gender);
+      required(path.city);
+      required(path.role);
+    },
+    {
+      name: 'register',
+      submission: {
+        action: () => this.register(),
+        onInvalid: (form) => form().errorSummary()[0]?.fieldTree().focusBoundControl(),
+      },
+    },
+  );
 
   constructor() {
-    const { password, confirmPassword } = this.form.controls;
-    password.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => confirmPassword.updateValueAndValidity());
-
     // The form disappears on success, so move focus to the message that replaces it.
     effect(() => this.successHeading()?.nativeElement.focus());
   }
 
-  protected async submit(): Promise<void> {
-    if (this.pending()) return;
-    if (this.form.invalid) {
-      this.focusField('.ng-invalid[formControlName]');
-      return;
-    }
-
-    this.pending.set(true);
+  private async register(): Promise<TreeValidationResult> {
     this.error.set('');
     try {
       await firstValueFrom(this.api.register(this.registration()));
-      this.registered.set(true);
     } catch (e) {
-      this.showError(e as HttpErrorResponse);
-    } finally {
-      this.pending.set(false);
+      return this.refusal(e as HttpErrorResponse);
     }
+    this.registered.set(true);
+    return undefined;
   }
 
   private registration(): Registration {
-    const { confirmPassword: _, address, ...values } = this.form.getRawValue();
+    const { confirmPassword: _, address, ...values } = this.model();
     // The form is valid, so gender and role are no longer empty.
     return { ...values, ...(address.trim() && { address }) } as Registration;
   }
 
   /** Other errors, such as no connection, are shown by the error interceptor. */
-  private showError({ status, error }: HttpErrorResponse): void {
+  private refusal({ status, error }: HttpErrorResponse): TreeValidationResult {
     if (status === 409) {
-      this.form.controls.username.setErrors({ taken: true });
-      this.focusField('[formControlName=username]');
-    } else if (status === 400) {
+      this.form.username().focusBoundControl();
+      return [{ kind: 'taken', fieldTree: this.form.username }];
+    }
+    if (status === 400) {
       this.error.set(error?.message ?? 'Please check your details and try again.');
     }
-  }
-
-  /** Focuses the first field that matches. */
-  private focusField(selector: string): void {
-    this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+    return undefined;
   }
 }

@@ -1,8 +1,4 @@
-<form
-  class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2"
-  [formGroup]="form"
-  (ngSubmit)="submit()"
->
+<form class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2" [formRoot]="form">
   <div role="alert" class="sm:col-span-2">
     @if (error()) {
       <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">{{ error() }}</p>
@@ -11,9 +7,9 @@
 
   <mat-form-field appearance="outline" class="sm:col-span-2">
     <mat-label>Name</mat-label>
-    <input matInput formControlName="name" autocomplete="off" required />
+    <input matInput [formField]="form.name" autocomplete="off" />
     <mat-error>
-      @if (form.controls.name.hasError('taken')) {
+      @if (form.name().getError('taken')) {
         A stadium with this name already exists.
       } @else {
         Enter the name of the stadium.
@@ -23,36 +19,20 @@
 
   <mat-form-field appearance="outline" class="sm:col-span-2">
     <mat-label>City</mat-label>
-    <input matInput formControlName="city" autocomplete="off" required />
+    <input matInput [formField]="form.city" autocomplete="off" />
     <mat-error>Enter the city.</mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline">
     <mat-label>Rows</mat-label>
-    <input
-      matInput
-      type="number"
-      inputmode="numeric"
-      formControlName="rows"
-      min="1"
-      [max]="maxRows"
-      required
-    />
+    <input matInput type="number" inputmode="numeric" [formField]="form.rows" />
     <mat-hint>From 1 to {{ maxRows }}</mat-hint>
     <mat-error>Enter a whole number from 1 to {{ maxRows }}.</mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline">
     <mat-label>Seats per row</mat-label>
-    <input
-      matInput
-      type="number"
-      inputmode="numeric"
-      formControlName="seatsPerRow"
-      min="1"
-      [max]="maxSeatsPerRow"
-      required
-    />
+    <input matInput type="number" inputmode="numeric" [formField]="form.seatsPerRow" />
     <mat-hint>From 1 to {{ maxSeatsPerRow }}</mat-hint>
     <mat-error>Enter a whole number from 1 to {{ maxSeatsPerRow }}.</mat-error>
   </mat-form-field>
@@ -76,10 +56,10 @@
     matButton="filled"
     type="submit"
     class="sm:col-span-2"
-    [disabled]="pending()"
+    [disabled]="form().submitting()"
     disabledInteractive
   >
-    {{ pending() ? 'Saving…' : 'Add stadium' }}
+    {{ form().submitting() ? 'Saving…' : 'Add stadium' }}
   </button>
   <p role="status" class="sm:col-span-2">{{ success() }}</p>
 </form>

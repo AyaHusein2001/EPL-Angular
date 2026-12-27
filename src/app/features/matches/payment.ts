@@ -1,7 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, ElementRef, inject, resource, signal } from '@angular/core';
+import { Component, computed, inject, resource, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  form,
+  FormField,
+  FormRoot,
+  maxLength,
+  pattern,
+  required,
+  TreeValidationResult,
+} from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
@@ -29,11 +37,12 @@ const PIN = /^\d{4}$/;
   imports: [
     MatchCrests,
     CairoDate,
+    FormField,
+    FormRoot,
     MatButton,
     MatFormFieldModule,
     MatInput,
     MatProgressSpinner,
-    ReactiveFormsModule,
     RouterLink,
   ],
   templateUrl: './payment.html',
@@ -44,7 +53,6 @@ export class Payment {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly id = idFromUrl();
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
@@ -71,49 +79,58 @@ export class Payment {
   /** Brings the fan back to the map with the same seats selected. */
   protected readonly seatsQuery = computed(() => seatsToUrl(this.seats()));
 
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    cardNumber: ['', [Validators.required, Validators.pattern(CARD_NUMBER)]],
-    pin: ['', [Validators.required, Validators.pattern(PIN)]],
-  });
-  protected readonly pending = signal(false);
+  private readonly model = signal({ cardNumber: '', pin: '' });
   protected readonly error = signal('');
+  protected readonly form = form(
+    this.model,
+    (path) => {
+      required(path.cardNumber);
+      pattern(path.cardNumber, CARD_NUMBER);
+      maxLength(path.cardNumber, 25);
+      required(path.pin);
+      pattern(path.pin, PIN);
+      maxLength(path.pin, 4);
+    },
+    {
+      name: 'payment',
+      submission: {
+        action: () => this.pay(),
+        onInvalid: (form) => form().errorSummary()[0]?.fieldTree().focusBoundControl(),
+      },
+    },
+  );
 
-  protected async pay(matchId: number): Promise<void> {
-    // A double click, or Enter while the button is disabled, must not reserve twice.
-    if (this.pending()) return;
-    if (this.form.invalid) {
-      this.host.nativeElement.querySelector<HTMLElement>('input.ng-invalid')?.focus();
-      return;
-    }
-    this.pending.set(true);
+  /** Stays busy until the next page opens, so a double click cannot reserve twice. */
+  private async pay(): Promise<TreeValidationResult> {
+    const matchId = this.match()?.id;
+    if (matchId === undefined) return undefined;
     this.error.set('');
     let id: number;
     try {
       ({ id } = await firstValueFrom(this.reservationApi.create({ matchId, seats: this.seats() })));
     } catch (e) {
-      this.handle(e as HttpErrorResponse, matchId);
-      return;
+      await this.handle(e as HttpErrorResponse, matchId);
+      return undefined;
     }
-    // Stays pending, because opening the next page takes a moment. Replacing this page in the
-    // history stops "back" from offering to pay again.
-    void this.router.navigate(['/reservations', id], { replaceUrl: true });
+    // Replacing this page in the history stops "back" from offering to pay again.
+    await this.router.navigate(['/reservations', id], { replaceUrl: true });
+    return undefined;
   }
 
   /** Other errors, such as no connection, are shown by the error interceptor. */
-  private handle({ status, error }: HttpErrorResponse, matchId: number): void {
+  private async handle({ status, error }: HttpErrorResponse, matchId: number): Promise<void> {
     if (status === 409) {
       // The seat map explains what changed: seats taken, a clashing match or a started one.
       this.snackBar.open(error?.message ?? 'These seats can no longer be reserved.', 'Close', {
         duration: 10_000,
         politeness: 'assertive',
       });
-      void this.router.navigate(['/matches', matchId, 'reserve'], {
+      await this.router.navigate(['/matches', matchId, 'reserve'], {
         queryParams: this.seatsQuery(),
         replaceUrl: true,
       });
       return;
     }
-    this.pending.set(false);
     if (status === 400) {
       this.error.set(error?.message ?? 'Please check the details and try again.');
     }

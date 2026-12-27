@@ -1,7 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, inject, resource, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  disabled,
+  form,
+  FormField,
+  FormRoot,
+  required,
+  TreeValidationResult,
+} from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -21,14 +27,14 @@ import {
   pastBirthDate,
   sameAs,
   strongPassword,
-} from '@shared/validators/account-validators';
+} from '@shared/validators/field-validators';
 import { ProfilePhoto } from './profile-photo';
-
-const REQUIRED_TEXT = [Validators.required, notBlank];
 
 @Component({
   selector: 'app-profile',
   imports: [
+    FormField,
+    FormRoot,
     MatButton,
     MatDatepickerModule,
     MatFormFieldModule,
@@ -36,7 +42,6 @@ const REQUIRED_TEXT = [Validators.required, notBlank];
     MatProgressSpinner,
     MatSelectModule,
     ProfilePhoto,
-    ReactiveFormsModule,
   ],
   templateUrl: './profile.html',
   providers: [provideIsoDates()],
@@ -46,23 +51,42 @@ export class Profile implements HasUnsavedChanges {
   private readonly auth = inject(Auth);
   private readonly userApi = inject(UserApi);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   protected readonly governorates = GOVERNORATES;
-  protected readonly yesterday = yesterday();
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    firstName: ['', REQUIRED_TEXT],
-    lastName: ['', REQUIRED_TEXT],
-    birthDate: ['', [Validators.required, pastBirthDate]],
-    gender: ['' as Gender | '', Validators.required],
-    city: ['', Validators.required],
-    address: '',
-    // Disabled controls are not validated, so these count only while the password is changed.
-    currentPassword: [{ value: '', disabled: true }, Validators.required],
-    newPassword: [{ value: '', disabled: true }, [Validators.required, strongPassword]],
-    confirmPassword: [{ value: '', disabled: true }, [Validators.required, sameAs('newPassword')]],
-  });
+  /** The date picker takes only the days a birth date can be. */
+  protected readonly birthDateFilter = (day: string | null): boolean =>
+    !!day && day >= '1900-01-01' && day <= yesterday();
+  protected readonly changingPassword = signal(false);
+  protected readonly error = signal('');
+  private readonly model = signal(emptyProfile());
+  protected readonly form = form(
+    this.model,
+    (path) => {
+      for (const text of [path.firstName, path.lastName]) {
+        required(text);
+        notBlank(text);
+      }
+      required(path.birthDate);
+      pastBirthDate(path.birthDate);
+      required(path.gender);
+      required(path.city);
+      // Disabled fields are not validated, so these count only while the password is changed.
+      for (const password of [path.currentPassword, path.newPassword, path.confirmPassword]) {
+        disabled(password, () => !this.changingPassword());
+        required(password);
+      }
+      strongPassword(path.newPassword);
+      sameAs(path.confirmPassword, path.newPassword);
+    },
+    {
+      name: 'profile',
+      submission: {
+        action: () => this.update(),
+        onInvalid: (form) => form().errorSummary()[0]?.fieldTree().focusBoundControl(),
+      },
+    },
+  );
   protected readonly request = resource({
     params: () => this.auth.user()?.id,
     loader: async ({ params: id }) => {
@@ -71,20 +95,10 @@ export class Profile implements HasUnsavedChanges {
       return user;
     },
   });
-  protected readonly changingPassword = signal(false);
-  protected readonly pending = signal(false);
-  protected readonly error = signal('');
   private savedDetails = this.details();
 
-  constructor() {
-    const { newPassword, confirmPassword } = this.form.controls;
-    newPassword.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      if (confirmPassword.enabled) confirmPassword.updateValueAndValidity();
-    });
-  }
-
   hasUnsavedChanges(): boolean {
-    const { currentPassword, newPassword, confirmPassword } = this.form.getRawValue();
+    const { currentPassword, newPassword, confirmPassword } = this.model();
     return (
       this.details() !== this.savedDetails || !!(currentPassword || newPassword || confirmPassword)
     );
@@ -96,12 +110,12 @@ export class Profile implements HasUnsavedChanges {
   }
 
   protected showPasswordFields(show: boolean): void {
-    const { currentPassword, newPassword, confirmPassword } = this.form.controls;
-    for (const control of [currentPassword, newPassword, confirmPassword]) {
-      control.reset();
-      if (show) control.enable();
-      else control.disable();
-    }
+    this.model.update((profile) => ({
+      ...profile,
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    }));
     this.changingPassword.set(show);
   }
 
@@ -111,23 +125,16 @@ export class Profile implements HasUnsavedChanges {
     this.heading().nativeElement.focus();
   }
 
-  protected async save(id: number): Promise<void> {
-    if (this.pending()) return;
-    if (this.form.invalid) {
-      this.focusField('.ng-invalid[formControlName]');
-      return;
-    }
-    this.pending.set(true);
+  private async update(): Promise<TreeValidationResult> {
+    const id = this.request.value()?.id;
+    if (id === undefined) return undefined;
     this.error.set('');
     const sent = this.details();
     let user: User;
     try {
       user = await firstValueFrom(this.userApi.update(id, this.input()));
     } catch (e) {
-      this.showError(e as HttpErrorResponse);
-      return;
-    } finally {
-      this.pending.set(false);
+      return this.refusal(e as HttpErrorResponse);
     }
     this.savedDetails = sent;
     this.auth.updateUser(user);
@@ -137,39 +144,60 @@ export class Profile implements HasUnsavedChanges {
       this.heading().nativeElement.focus();
     }
     this.snackBar.open('Your profile was saved.', 'Close', { duration: 8000 });
+    return undefined;
   }
 
   private fillIn({ firstName, lastName, birthDate, gender, city, address = '' }: User): void {
-    this.form.patchValue({ firstName, lastName, birthDate, gender, city, address });
+    this.model.update((profile) => ({
+      ...profile,
+      firstName,
+      lastName,
+      birthDate,
+      gender,
+      city,
+      address,
+    }));
     this.savedDetails = this.details();
   }
 
   /** Everything but the passwords, as text that can be compared. */
   private details(): string {
-    const { firstName, lastName, birthDate, gender, city, address } = this.form.getRawValue();
+    const { firstName, lastName, birthDate, gender, city, address } = this.model();
     return JSON.stringify([firstName, lastName, birthDate, gender, city, address]);
   }
 
   private input(): ProfileInput {
-    // `value` leaves out disabled controls, so passwords are sent only while they are changed.
-    const { confirmPassword: _, address, ...values } = this.form.value;
-    // The form is valid, so gender is no longer empty.
-    return { ...values, ...(address?.trim() && { address }) } as ProfileInput;
+    const { confirmPassword: _, currentPassword, newPassword, address, ...values } = this.model();
+    // Passwords are sent only while they are changed. The form is valid, so gender is not empty.
+    return {
+      ...values,
+      ...(address.trim() && { address }),
+      ...(this.changingPassword() && { currentPassword, newPassword }),
+    } as ProfileInput;
   }
 
   /** Other errors, such as no connection, are shown by the error interceptor. */
-  private showError({ status, error }: HttpErrorResponse): void {
-    if (status !== 400) return;
+  private refusal({ status, error }: HttpErrorResponse): TreeValidationResult {
+    if (status !== 400) return undefined;
     if (error?.field === 'currentPassword') {
-      this.form.controls.currentPassword.setErrors({ wrong: true });
-      this.focusField('[formControlName=currentPassword]');
-    } else {
-      this.error.set(error?.message ?? 'Please check your details and try again.');
+      this.form.currentPassword().focusBoundControl();
+      return [{ kind: 'wrong', fieldTree: this.form.currentPassword }];
     }
+    this.error.set(error?.message ?? 'Please check your details and try again.');
+    return undefined;
   }
+}
 
-  /** Focuses the first field that matches. */
-  private focusField(selector: string): void {
-    this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
-  }
+function emptyProfile() {
+  return {
+    firstName: '',
+    lastName: '',
+    birthDate: null as string | null,
+    gender: '' as Gender | '',
+    city: '',
+    address: '',
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  };
 }

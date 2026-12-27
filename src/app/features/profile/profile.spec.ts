@@ -173,7 +173,7 @@ describe('Profile', () => {
       await click('Change password');
       await click('Save changes');
       expect(await errorsOf('Current password')).toEqual(['Enter your current password.']);
-      expect(document.activeElement?.getAttribute('formControlName')).toBe('currentPassword');
+      expect(document.activeElement?.getAttribute('name')).toBe('profile.currentPassword');
       await type('Current password', 'Demo@2027');
       await type('New password', 'weak');
       expect((await errorsOf('New password'))[0]).toContain('Use 8 or more characters');
@@ -212,7 +212,7 @@ describe('Profile', () => {
       await fillInPasswords();
       await click('Save changes');
       expect(await errorsOf('Current password')).toEqual(['This is not your current password.']);
-      expect(document.activeElement?.getAttribute('formControlName')).toBe('currentPassword');
+      expect(document.activeElement?.getAttribute('name')).toBe('profile.currentPassword');
       await type('Current password', 'Demo@2028');
       expect(await errorsOf('Current password')).toEqual([]);
     });

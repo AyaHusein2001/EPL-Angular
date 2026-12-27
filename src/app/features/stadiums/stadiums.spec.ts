@@ -89,7 +89,7 @@ describe('Stadiums', () => {
     for (const label of Object.keys(FIELDS)) {
       expect(await (await field(label)).hasErrors(), label).toBe(true);
     }
-    expect(document.activeElement?.getAttribute('formcontrolname')).toBe('name');
+    expect(document.activeElement?.getAttribute('name')).toBe('stadium.name');
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -134,7 +134,7 @@ describe('Stadiums', () => {
     expect(await (await field('Name')).getTextErrors()).toEqual([
       'A stadium with this name already exists.',
     ]);
-    expect(document.activeElement?.getAttribute('formcontrolname')).toBe('name');
+    expect(document.activeElement?.getAttribute('name')).toBe('stadium.name');
     expect(names()).toHaveLength(2);
     create.mockReturnValue(of(ASWAN));
     await type('Name', 'Aswan Stadium');

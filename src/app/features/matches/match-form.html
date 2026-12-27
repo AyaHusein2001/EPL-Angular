@@ -1,8 +1,4 @@
-<form
-  class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2"
-  [formGroup]="form"
-  (ngSubmit)="submit()"
->
+<form class="grid items-start gap-x-4 gap-y-2 sm:grid-cols-2" [formRoot]="form">
   <div role="alert" class="sm:col-span-2">
     @if (error()) {
       <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">{{ error() }}</p>
@@ -11,7 +7,7 @@
 
   <mat-form-field appearance="outline">
     <mat-label>Home team</mat-label>
-    <mat-select formControlName="homeTeamId" required>
+    <mat-select [formField]="form.homeTeamId">
       @for (team of teams(); track team.id) {
         <mat-option [value]="team.id">
           <app-team-crest class="mr-2 size-6 align-middle" [team]="team" />{{ team.name }}
@@ -23,7 +19,7 @@
 
   <mat-form-field appearance="outline">
     <mat-label>Away team</mat-label>
-    <mat-select formControlName="awayTeamId" required>
+    <mat-select [formField]="form.awayTeamId">
       @for (team of teams(); track team.id) {
         <mat-option [value]="team.id">
           <app-team-crest class="mr-2 size-6 align-middle" [team]="team" />{{ team.name }}
@@ -31,7 +27,7 @@
       }
     </mat-select>
     <mat-error>
-      @if (form.controls.awayTeamId.hasError('duplicate')) {
+      @if (form.awayTeamId().getError('duplicate')) {
         Choose a different team from the home team.
       } @else {
         Choose the away team.
@@ -41,7 +37,7 @@
 
   <mat-form-field appearance="outline" class="sm:col-span-2">
     <mat-label>Stadium</mat-label>
-    <mat-select formControlName="stadiumId" required>
+    <mat-select [formField]="form.stadiumId">
       @for (stadium of stadiums(); track stadium.id) {
         <mat-option [value]="stadium.id">{{ stadium.name }}, {{ stadium.city }}</mat-option>
       }
@@ -56,17 +52,16 @@
     <mat-label>Date</mat-label>
     <input
       matInput
-      formControlName="date"
+      [formField]="$any(form.date)"
       autocomplete="off"
       placeholder="DD/MM/YYYY"
-      required
-      [min]="today"
+      [matDatepickerFilter]="dateFilter"
       [matDatepicker]="datePicker"
     />
     <mat-datepicker-toggle matIconSuffix [for]="datePicker" />
     <mat-datepicker #datePicker />
     <mat-error>
-      @if (form.controls.date.hasError('required')) {
+      @if (form.date().getError('required')) {
         Enter the full date.
       } @else {
         Enter today or a later date.
@@ -76,7 +71,7 @@
 
   <mat-form-field appearance="outline">
     <mat-label>Time</mat-label>
-    <input #time matInput type="time" formControlName="time" required />
+    <input #time matInput type="time" [formField]="form.time" />
     <!-- Material hides the browser's own button. -->
     <button
       matIconButton
@@ -89,7 +84,7 @@
     </button>
     <mat-hint>In Cairo time.</mat-hint>
     <mat-error>
-      @if (form.controls.time.hasError('required')) {
+      @if (form.time().getError('required')) {
         Enter the full time.
       } @else {
         Enter a time in the future, in Cairo time.
@@ -99,15 +94,15 @@
 
   <mat-form-field appearance="outline" class="sm:col-span-2">
     <mat-label>Main referee</mat-label>
-    <input matInput formControlName="mainReferee" autocomplete="off" required />
+    <input matInput [formField]="form.mainReferee" autocomplete="off" />
     <mat-error>Enter the main referee.</mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline">
     <mat-label>First linesman</mat-label>
-    <input matInput formControlName="linesman1" autocomplete="off" required />
+    <input matInput [formField]="form.linesman1" autocomplete="off" />
     <mat-error>
-      @if (form.controls.linesman1.hasError('duplicate')) {
+      @if (form.linesman1().getError('duplicate')) {
         This person is already the main referee.
       } @else {
         Enter the first linesman.
@@ -117,9 +112,9 @@
 
   <mat-form-field appearance="outline">
     <mat-label>Second linesman</mat-label>
-    <input matInput formControlName="linesman2" autocomplete="off" required />
+    <input matInput [formField]="form.linesman2" autocomplete="off" />
     <mat-error>
-      @if (form.controls.linesman2.hasError('duplicate')) {
+      @if (form.linesman2().getError('duplicate')) {
         This person already has another role in the match.
       } @else {
         Enter the second linesman.
