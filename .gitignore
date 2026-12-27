@@ -29,6 +29,9 @@ yarn-error.log
 !.vscode/mcp.json
 .history/*
 
+# Local API data, created by `npm run db:reset`
+/server/db.json
+
 # Miscellaneous
 /.angular/cache
 .sass-cache/

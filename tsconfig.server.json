@@ -1,0 +1,13 @@
+/* The mock API and its scripts. Node runs these files directly, so TypeScript only checks them. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true,
+    "importHelpers": false,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["server/**/*.ts"]
+}

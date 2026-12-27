@@ -11,13 +11,15 @@ npm install
 npm start        # http://localhost:4200
 ```
 
-| Command                | Purpose                       |
-| ---------------------- | ----------------------------- |
-| `npm run build`        | Production build into `dist/` |
-| `npm test`             | Unit tests (Vitest)           |
-| `npm run lint`         | ESLint                        |
-| `npm run format`       | Format with Prettier          |
-| `npm run format:check` | Check formatting only         |
+| Command                | Purpose                             |
+| ---------------------- | ----------------------------------- |
+| `npm run build`        | Production build into `dist/`       |
+| `npm test`             | Unit tests (Vitest)                 |
+| `npm run test:server`  | Type check and test the server code |
+| `npm run db:reset`     | Restore the seed data               |
+| `npm run lint`         | ESLint                              |
+| `npm run format`       | Format with Prettier                |
+| `npm run format:check` | Check formatting only               |
 
 ## Project structure
 
@@ -25,10 +27,11 @@ npm start        # http://localhost:4200
 src/
   app/
     core/        App-wide code: auth, config, guards, interceptors, layout
-    shared/      Reusable code with no app state: ui, validators, models
+    shared/      Reusable code with no app state: ui, pipes, validators, models
     features/    One folder per area: home, auth, matches, stadiums,
                  reservations, profile, admin
   environments/  Build-time settings, such as the API URL
+server/          Seed data and scripts for the local API
 ```
 
 - Imports go one way: `features` → `core` → `shared`. Features do not import each other. ESLint enforces this.
@@ -36,6 +39,23 @@ src/
 - Load feature pages lazily from the routes.
 - Inject `API_URL` from `@core/config/api-url` for the API address. Do not import the environment files in features.
 - File names follow the current Angular style guide: `match-list.ts`, not `match-list.component.ts`.
+
+## Seed data
+
+`npm run db:reset` writes `server/db.json`, replacing any changes. The file is not committed.
+
+Match dates are set relative to the day you run it, so there is always a finished match, one within 3 days, later ones and two that overlap. Run it again when the dates feel old.
+
+| Username  | Role          |
+| --------- | ------------- |
+| `admin`   | Administrator |
+| `manager` | Manager       |
+| `fan1`    | Fan           |
+| `fan2`    | Fan           |
+
+All four use the password `Demo@2027`. They are for local demos only.
+
+Match dates are stored as ISO 8601 with a time zone. Show them with the `cairoDate` pipe, which handles Egyptian summer time.
 
 ## Styling
 
