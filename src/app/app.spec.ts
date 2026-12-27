@@ -66,6 +66,9 @@ describe('routes', () => {
     ['/auth/register', 'Register', 'guest'],
     ['/matches', 'Matches', 'guest'],
     ['/matches/new', 'Add match', 'manager'],
+    ['/matches/1', 'Match details', 'guest'],
+    ['/matches/1/edit', 'Edit match', 'manager'],
+    ['/matches/1/reserve', 'Reserve seats', 'fan'],
     ['/stadiums', 'Stadiums', 'manager'],
     ['/reservations', 'My reservations', 'fan'],
     ['/profile', 'Profile', 'fan'],
@@ -79,10 +82,13 @@ describe('routes', () => {
   });
 
   it.each<[Role | 'guest', string[]]>([
-    ['guest', ['/', '/matches', '/auth/login', '/auth/register']],
-    ['fan', ['/', '/matches', '/reservations', '/profile']],
-    ['manager', ['/', '/matches', '/matches/new', '/stadiums', '/profile']],
-    ['administrator', ['/', '/matches', '/admin', '/profile']],
+    ['guest', ['/', '/matches', '/matches/1', '/auth/login', '/auth/register']],
+    ['fan', ['/', '/matches', '/matches/1', '/matches/1/reserve', '/reservations', '/profile']],
+    [
+      'manager',
+      ['/', '/matches', '/matches/new', '/matches/1', '/matches/1/edit', '/stadiums', '/profile'],
+    ],
+    ['administrator', ['/', '/matches', '/matches/1', '/admin', '/profile']],
   ])('should let a %s open only %j', async (role, allowed) => {
     signInAs(role);
     const harness = await RouterTestingHarness.create();
@@ -92,6 +98,9 @@ describe('routes', () => {
       '/',
       '/matches',
       '/matches/new',
+      '/matches/1',
+      '/matches/1/edit',
+      '/matches/1/reserve',
       '/stadiums',
       '/reservations',
       '/admin',

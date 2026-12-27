@@ -16,4 +16,23 @@ export const MATCHES_ROUTES: Routes = [
     data: { roles: ['manager'] satisfies Role[] },
     component: ComingSoon,
   },
+  {
+    path: ':id',
+    title: 'Match details',
+    loadComponent: () => import('./match-page').then((m) => m.MatchPage),
+  },
+  {
+    path: ':id/edit',
+    title: 'Edit match',
+    canActivate: [roleGuard],
+    data: { roles: ['manager'] satisfies Role[] },
+    component: ComingSoon,
+  },
+  {
+    path: ':id/reserve',
+    title: 'Reserve seats',
+    canActivate: [roleGuard],
+    data: { roles: ['fan'] satisfies Role[] },
+    component: ComingSoon,
+  },
 ];
