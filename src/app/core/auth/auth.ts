@@ -1,0 +1,44 @@
+import { HttpClient } from '@angular/common/http';
+import { computed, inject, Service, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { map, Observable } from 'rxjs';
+import { API_URL } from '@core/config/api-url';
+import { User } from '@shared/models/user.model';
+import { clearSession, restoreSession, saveSession, Session, SessionUser } from './session';
+
+interface LoginResponse {
+  token: string;
+  user: User;
+}
+
+/** Owns the session. Read it from the signals here; nothing else should touch the storage. */
+@Service()
+export class Auth {
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly apiUrl = inject(API_URL);
+
+  private readonly session = signal<Session | null>(restoreSession());
+
+  readonly user = computed(() => this.session()?.user ?? null);
+  readonly role = computed(() => this.user()?.role ?? null);
+  readonly isLoggedIn = computed(() => this.session() !== null);
+  /** For the HTTP interceptor. */
+  readonly token = computed(() => this.session()?.token ?? null);
+
+  login(username: string, password: string): Observable<SessionUser> {
+    return this.http.post<LoginResponse>(`${this.apiUrl}/auth/login`, { username, password }).pipe(
+      map((response) => {
+        const session = saveSession(response);
+        this.session.set(session);
+        return session.user;
+      }),
+    );
+  }
+
+  logout(): void {
+    clearSession();
+    this.session.set(null);
+    void this.router.navigateByUrl('/');
+  }
+}

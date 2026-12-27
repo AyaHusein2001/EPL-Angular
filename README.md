@@ -48,6 +48,7 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - Each feature has a `<feature>.routes.ts` file, lazy loaded from `app.routes.ts`. Give every page route a `title`; the app name is added to it automatically.
 - The app shell supplies the page container and the `<main>` element, so pages start with an `<h1>`.
 - Inject `API_URL` from `@core/config/api-url` for the API address. Do not import the environment files in features.
+- Read the signed-in user from the signals on `Auth` in `@core/auth/auth`. Nothing else should read or write the stored session.
 - File names follow the current Angular style guide: `match-list.ts`, not `match-list.component.ts`.
 
 ## Seed data
