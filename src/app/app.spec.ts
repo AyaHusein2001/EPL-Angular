@@ -5,9 +5,13 @@ import { Title } from '@angular/platform-browser';
 import { Route, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { API_URL } from '@core/config/api-url';
+import { Role } from '@shared/models/user.model';
+import { signInAs } from '../testing/session';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { routes } from './app.routes';
+
+afterEach(() => localStorage.clear());
 
 describe('App', () => {
   beforeEach(() => {
@@ -30,7 +34,7 @@ describe('app configuration', () => {
     TestBed.configureTestingModule({
       providers: [...appConfig.providers, provideHttpClientTesting()],
     });
-    await RouterTestingHarness.create('/profile');
+    await RouterTestingHarness.create('/matches');
     const url = `${TestBed.inject(API_URL)}/reservations`;
     TestBed.inject(HttpClient)
       .get(url)
@@ -39,7 +43,7 @@ describe('app configuration', () => {
       .expectOne(url)
       .flush(null, { status: 401, statusText: 'Unauthorized' });
     const router = TestBed.inject(Router);
-    await vi.waitFor(() => expect(router.url).toBe('/auth/login?returnUrl=%2Fprofile'));
+    await vi.waitFor(() => expect(router.url).toBe('/auth/login?returnUrl=%2Fmatches'));
   });
 });
 
@@ -48,21 +52,48 @@ describe('routes', () => {
     TestBed.configureTestingModule({ providers: appConfig.providers });
   });
 
-  it.each([
-    ['/', 'Home'],
-    ['/auth/login', 'Log in'],
-    ['/auth/register', 'Register'],
-    ['/matches', 'Matches'],
-    ['/stadiums', 'Stadiums'],
-    ['/reservations', 'My reservations'],
-    ['/profile', 'Profile'],
-    ['/admin', 'Users'],
-    ['/nope', 'Page not found'],
-    ['/auth', 'Log in'],
-    ['/matches/no/such/page', 'Page not found'],
-  ])('should give %s the title "%s"', async (url, title) => {
+  it.each<[string, string, Role | 'guest']>([
+    ['/', 'Home', 'guest'],
+    ['/auth', 'Log in', 'guest'],
+    ['/auth/login', 'Log in', 'guest'],
+    ['/auth/register', 'Register', 'guest'],
+    ['/matches', 'Matches', 'guest'],
+    ['/stadiums', 'Stadiums', 'manager'],
+    ['/reservations', 'My reservations', 'fan'],
+    ['/profile', 'Profile', 'fan'],
+    ['/admin', 'Users', 'administrator'],
+    ['/nope', 'Page not found', 'guest'],
+    ['/matches/no/such/page', 'Page not found', 'guest'],
+  ])('should give %s the title "%s"', async (url, title, role) => {
+    signInAs(role);
     await RouterTestingHarness.create(url);
     expect(TestBed.inject(Title).getTitle()).toBe(`${title} | Egyptian Premier League`);
+  });
+
+  it.each<[Role | 'guest', string[]]>([
+    ['guest', ['/', '/matches', '/auth/login', '/auth/register']],
+    ['fan', ['/', '/matches', '/reservations', '/profile']],
+    ['manager', ['/', '/matches', '/stadiums', '/profile']],
+    ['administrator', ['/', '/matches', '/admin', '/profile']],
+  ])('should let a %s open only %j', async (role, allowed) => {
+    signInAs(role);
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    const opened: string[] = [];
+    for (const url of [
+      '/',
+      '/matches',
+      '/stadiums',
+      '/reservations',
+      '/admin',
+      '/auth/login',
+      '/auth/register',
+      '/profile',
+    ]) {
+      await harness.navigateByUrl(url);
+      if (router.url === url) opened.push(url);
+    }
+    expect(opened.sort()).toEqual([...allowed].sort());
   });
 
   it('should show the not-found page for an unknown URL and keep the URL', async () => {

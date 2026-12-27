@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { authGuard, guestGuard, roleGuard } from '@core/guards/guards';
+import { Role } from '@shared/models/user.model';
 
 export const routes: Routes = [
   {
@@ -9,6 +11,7 @@ export const routes: Routes = [
   },
   {
     path: 'auth',
+    canActivateChild: [guestGuard],
     loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
   },
   {
@@ -17,20 +20,27 @@ export const routes: Routes = [
   },
   {
     path: 'stadiums',
+    canActivate: [roleGuard],
+    data: { roles: ['manager'] satisfies Role[] },
     loadChildren: () =>
       import('./features/stadiums/stadiums.routes').then((m) => m.STADIUMS_ROUTES),
   },
   {
     path: 'reservations',
+    canActivate: [roleGuard],
+    data: { roles: ['fan'] satisfies Role[] },
     loadChildren: () =>
       import('./features/reservations/reservations.routes').then((m) => m.RESERVATIONS_ROUTES),
   },
   {
     path: 'profile',
+    canActivate: [authGuard],
     loadChildren: () => import('./features/profile/profile.routes').then((m) => m.PROFILE_ROUTES),
   },
   {
     path: 'admin',
+    canActivate: [roleGuard],
+    data: { roles: ['administrator'] satisfies Role[] },
     loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
   {

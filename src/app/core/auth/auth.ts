@@ -6,7 +6,7 @@ import { API_URL } from '@core/config/api-url';
 import { User } from '@shared/models/user.model';
 import { clearSession, restoreSession, saveSession, Session, SessionUser } from './session';
 
-const LOGIN_URL = '/auth/login';
+export const LOGIN_URL = '/auth/login';
 
 interface LoginResponse {
   token: string;

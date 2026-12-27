@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { API_URL } from '@core/config/api-url';
 import { User } from '@shared/models/user.model';
+import { fakeToken } from '../../../testing/session';
 import { Auth } from './auth';
 
 const FAN: User = {
@@ -20,14 +21,8 @@ const FAN: User = {
 };
 const HOUR = 3600;
 
-function tokenWith(claims: object): string {
-  const encode = (value: object) =>
-    btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-  return `${encode({ alg: 'HS256' })}.${encode(claims)}.signature`;
-}
-
 function fanToken(secondsLeft = HOUR): string {
-  return tokenWith({ sub: '3', role: 'fan', exp: Math.floor(Date.now() / 1000) + secondsLeft });
+  return fakeToken({ sub: '3', role: 'fan', exp: Math.floor(Date.now() / 1000) + secondsLeft });
 }
 
 describe('Auth', () => {
@@ -150,7 +145,7 @@ describe('Auth', () => {
 
     it.each([
       ['an expired token', { token: fanToken(-1), user }],
-      ['a token without expiry', { token: tokenWith({ sub: '3', role: 'fan' }), user }],
+      ['a token without expiry', { token: fakeToken({ sub: '3', role: 'fan' }), user }],
       ['a token that is not a JWT', { token: 'rubbish', user }],
       ['a token with an unreadable payload', { token: 'a.%%%.c', user }],
       ['a missing token', { user }],
