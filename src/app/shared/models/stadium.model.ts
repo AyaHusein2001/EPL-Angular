@@ -6,3 +6,6 @@ export interface Stadium {
   rows: number;
   seatsPerRow: number;
 }
+
+/** What a manager sends to add a stadium. */
+export type StadiumInput = Omit<Stadium, 'id'>;

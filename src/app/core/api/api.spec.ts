@@ -1,0 +1,151 @@
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+import { API_URL } from '@core/config/api-url';
+import { Match, MatchInput } from '@shared/models/match.model';
+import { Stadium, StadiumInput } from '@shared/models/stadium.model';
+import { Team } from '@shared/models/team.model';
+import { MatchApi } from './match-api';
+import { StadiumApi } from './stadium-api';
+import { TeamApi } from './team-api';
+
+const API = 'http://api.test';
+const TEAMS: Team[] = [
+  { id: 1, name: 'Al Ahly' },
+  { id: 2, name: 'Zamalek' },
+  { id: 3, name: 'Pyramids' },
+];
+const NEW_STADIUM: StadiumInput = { name: 'Suez Stadium', city: 'Suez', rows: 5, seatsPerRow: 10 };
+const STADIUMS: Stadium[] = [
+  { id: 1, name: 'Cairo International Stadium', city: 'Cairo', rows: 10, seatsPerRow: 20 },
+  { id: 2, ...NEW_STADIUM },
+];
+const NEW_MATCH: MatchInput = {
+  homeTeamId: 3,
+  awayTeamId: 1,
+  stadiumId: 2,
+  kickoff: '2027-03-01T20:00:00+02:00',
+  mainReferee: 'Karim Mansour',
+  linesmen: ['Tarek Adel', 'Hany Fouad'],
+};
+const MATCH: Match = { id: 7, ...NEW_MATCH };
+const DETAILS = { ...MATCH, homeTeam: TEAMS[2], awayTeam: TEAMS[0], stadium: STADIUMS[1] };
+
+describe('data services', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_URL, useValue: API },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  const respond = (method: string, path: string, body: object) =>
+    http.expectOne({ method, url: API + path }).flush(body);
+
+  function respondWithRelated(): void {
+    respond('GET', '/teams', TEAMS);
+    respond('GET', '/stadiums', STADIUMS);
+  }
+
+  describe('MatchApi', () => {
+    it('should list matches with their teams and stadium', async () => {
+      const other: Match = { ...MATCH, id: 8, homeTeamId: 2, stadiumId: 1 };
+      const result = firstValueFrom(TestBed.inject(MatchApi).list());
+      respond('GET', '/matches', [MATCH, other]);
+      respondWithRelated();
+      expect(await result).toEqual([
+        DETAILS,
+        { ...other, homeTeam: TEAMS[1], awayTeam: TEAMS[0], stadium: STADIUMS[0] },
+      ]);
+    });
+
+    it('should return an empty list when there are no matches', async () => {
+      const result = firstValueFrom(TestBed.inject(MatchApi).list());
+      respond('GET', '/matches', []);
+      respondWithRelated();
+      expect(await result).toEqual([]);
+    });
+
+    it('should read one match with its teams and stadium', async () => {
+      const result = firstValueFrom(TestBed.inject(MatchApi).get(7));
+      respond('GET', '/matches/7', MATCH);
+      respondWithRelated();
+      expect(await result).toEqual(DETAILS);
+    });
+
+    it('should pass on the 404 for an unknown match', async () => {
+      const result = firstValueFrom(TestBed.inject(MatchApi).get(99)).catch((error) => error);
+      respondWithRelated();
+      http
+        .expectOne(`${API}/matches/99`)
+        .flush({ message: 'Not found.' }, { status: 404, statusText: 'Not Found' });
+      const error = await result;
+      expect(error).toBeInstanceOf(HttpErrorResponse);
+      expect(error.status).toBe(404);
+    });
+
+    it.each([
+      ['team', { homeTeamId: 50 }],
+      ['team', { awayTeamId: 50 }],
+      ['stadium', { stadiumId: 50 }],
+    ])('should fail when a match refers to a missing %s: %j', async (kind, wrong) => {
+      const result = firstValueFrom(TestBed.inject(MatchApi).get(7)).catch((error) => error);
+      respond('GET', '/matches/7', { ...MATCH, ...wrong });
+      respondWithRelated();
+      expect((await result).message).toBe(`Match 7 refers to ${kind} 50, which does not exist.`);
+    });
+
+    it('should create a match', async () => {
+      const result = firstValueFrom(TestBed.inject(MatchApi).create(NEW_MATCH));
+      const { request, flush } = expectWrite('POST', '/matches');
+      expect(request.body).toEqual(NEW_MATCH);
+      flush(MATCH);
+      expect(await result).toEqual(MATCH);
+    });
+
+    it('should update a match by replacing it', async () => {
+      const result = firstValueFrom(TestBed.inject(MatchApi).update(7, NEW_MATCH));
+      const { request, flush } = expectWrite('PUT', '/matches/7');
+      expect(request.body).toEqual(NEW_MATCH);
+      flush(MATCH);
+      expect(await result).toEqual(MATCH);
+    });
+  });
+
+  describe('TeamApi', () => {
+    it('should list teams', async () => {
+      const result = firstValueFrom(TestBed.inject(TeamApi).list());
+      respond('GET', '/teams', TEAMS);
+      expect(await result).toEqual(TEAMS);
+    });
+  });
+
+  describe('StadiumApi', () => {
+    it('should list stadiums', async () => {
+      const result = firstValueFrom(TestBed.inject(StadiumApi).list());
+      respond('GET', '/stadiums', STADIUMS);
+      expect(await result).toEqual(STADIUMS);
+    });
+
+    it('should create a stadium', async () => {
+      const result = firstValueFrom(TestBed.inject(StadiumApi).create(NEW_STADIUM));
+      const { request, flush } = expectWrite('POST', '/stadiums');
+      expect(request.body).toEqual(NEW_STADIUM);
+      flush(STADIUMS[1]);
+      expect(await result).toEqual(STADIUMS[1]);
+    });
+  });
+
+  function expectWrite(method: string, path: string) {
+    const call = http.expectOne({ method, url: API + path });
+    return { request: call.request, flush: (body: object) => call.flush(body) };
+  }
+});

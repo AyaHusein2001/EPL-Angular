@@ -35,7 +35,7 @@ npm start            # app at http://localhost:4200, in a second terminal
 ```text
 src/
   app/
-    core/        App-wide code: auth, config, guards, interceptors, layout
+    core/        App-wide code: api, auth, config, guards, interceptors, layout
     shared/      Reusable code with no app state: ui, pipes, validators, models
     features/    One folder per area: home, auth, matches, stadiums,
                  reservations, profile, admin
@@ -48,6 +48,7 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - Each feature has a `<feature>.routes.ts` file, lazy loaded from `app.routes.ts`. Give every page route a `title`; the app name is added to it automatically.
 - The app shell supplies the page container and the `<main>` element, so pages start with an `<h1>`.
 - Inject `API_URL` from `@core/config/api-url` for the API address. Do not import the environment files in features.
+- Read and write matches, teams and stadiums through `MatchApi`, `TeamApi` and `StadiumApi` in `@core/api`. Match reads already include the teams and the stadium. Components never call `HttpClient`.
 - Rules for personal data (password strength, email, birth date, governorates) are in `shared/validators/account-rules.ts`, which the forms and the API both use.
 - Read the signed-in user from the signals on `Auth` in `@core/auth/auth`. Nothing else should read or write the stored session.
 - Protect routes with `authGuard` (any signed-in user), `guestGuard` or `roleGuard`, which reads `data.roles`. Guards only shape the UI; the API enforces access.
