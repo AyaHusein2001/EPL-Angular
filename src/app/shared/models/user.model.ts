@@ -7,7 +7,7 @@ export type UserStatus = 'pending' | 'approved';
 
 export type Gender = 'male' | 'female';
 
-/** A user as the API returns it. The password hash never leaves the server. */
+/** A user as the API returns it. */
 export interface User {
   id: number;
   username: string;

@@ -12,7 +12,7 @@ paths:
 - Pages are lazy loaded from `<feature>.routes.ts`, and every page route has a `title`. Replace the `ComingSoon` placeholder when building the real page.
 - Protect routes with `authGuard`, `guestGuard` or `roleGuard` with `data: { roles: ['fan'] satisfies Role[] }`. Add new protected pages to the access test in `app.spec.ts`.
 - Components make no HTTP calls. Put them in a typed service that uses `API_URL`. No `any`.
-- Load page data with `rxResource`, and read `value()` only after `hasValue()`, because it throws after an error. `match-page.ts` is the example to follow.
+- Load page data with `resource` and `firstValueFrom` on the `core/api` services, and read `value()` only after `hasValue()`, because it throws after an error. `match-page.ts` is the example to follow.
 - Pages that load data need loading (`role="status"`), empty and error (`role="alert"`) states. "Try again" disappears while loading, so move focus to a heading with `tabindex="-1"`.
 - Read an id from the URL with `idFromUrl` from `@shared/id-from-url`. A bad id and a 404 show the same not-found message.
 - When saving, disable submit while the request runs and show the server's message for 400, 404 and 409.

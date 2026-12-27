@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, ElementRef, inject, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, ElementRef, inject, resource, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -8,6 +8,7 @@ import { MatInput } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { idFromUrl } from '@shared/id-from-url';
@@ -43,15 +44,14 @@ export class Payment {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly id = idFromUrl();
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  protected readonly request = rxResource({
+  protected readonly request = resource({
     params: () => this.id(),
-    stream: ({ params: id }) => this.matchApi.get(id),
+    loader: ({ params: id }) => firstValueFrom(this.matchApi.get(id)),
   });
   protected readonly match = computed(() =>
     this.request.hasValue() ? this.request.value() : undefined,
@@ -78,7 +78,7 @@ export class Payment {
   protected readonly pending = signal(false);
   protected readonly error = signal('');
 
-  protected pay(matchId: number): void {
+  protected async pay(matchId: number): Promise<void> {
     // A double click, or Enter while the button is disabled, must not reserve twice.
     if (this.pending()) return;
     if (this.form.invalid) {
@@ -87,15 +87,16 @@ export class Payment {
     }
     this.pending.set(true);
     this.error.set('');
-    this.reservationApi
-      .create({ matchId, seats: this.seats() })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        // Stays pending, because opening the next page takes a moment. Replacing this page in the
-        // history stops "back" from offering to pay again.
-        next: ({ id }) => void this.router.navigate(['/reservations', id], { replaceUrl: true }),
-        error: (error: HttpErrorResponse) => this.handle(error, matchId),
-      });
+    let id: number;
+    try {
+      ({ id } = await firstValueFrom(this.reservationApi.create({ matchId, seats: this.seats() })));
+    } catch (e) {
+      this.handle(e as HttpErrorResponse, matchId);
+      return;
+    }
+    // Stays pending, because opening the next page takes a moment. Replacing this page in the
+    // history stops "back" from offering to pay again.
+    void this.router.navigate(['/reservations', id], { replaceUrl: true });
   }
 
   /** Other errors, such as no connection, are shown by the error interceptor. */

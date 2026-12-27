@@ -160,6 +160,7 @@ describe('Register', () => {
     backend
       .expectOne(URL)
       .flush({ message: 'Choose a city.' }, { status: 400, statusText: 'Bad Request' });
+    await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('Choose a city.');
   });

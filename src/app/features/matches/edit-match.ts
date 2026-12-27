@@ -1,10 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, resource, signal, viewChild } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { Router, RouterLink } from '@angular/router';
-import { finalize, forkJoin } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { HasUnsavedChanges } from '@core/guards/unsaved-changes';
 import { idFromUrl } from '@shared/id-from-url';
@@ -22,19 +21,20 @@ import { MatchForm } from './match-form';
 export class EditMatch implements HasUnsavedChanges {
   private readonly matchApi = inject(MatchApi);
   private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly loadChoices = matchChoices();
   private readonly form = viewChild(MatchForm);
 
   protected readonly id = idFromUrl();
-  protected readonly request = rxResource({
+  protected readonly request = resource({
     params: () => this.id(),
-    stream: ({ params: id }) =>
-      forkJoin({
-        match: this.matchApi.get(id),
-        reservedSeats: this.matchApi.reservedSeats(id),
-        choices: this.loadChoices(),
-      }),
+    loader: async ({ params: id }) => {
+      const [match, reservedSeats, choices] = await Promise.all([
+        firstValueFrom(this.matchApi.get(id)),
+        firstValueFrom(this.matchApi.reservedSeats(id)),
+        this.loadChoices(),
+      ]);
+      return { match, reservedSeats, choices };
+    },
   });
   protected readonly data = computed(() => {
     if (!this.request.hasValue()) return undefined;
@@ -58,26 +58,22 @@ export class EditMatch implements HasUnsavedChanges {
     if (this.hasUnsavedChanges()) event.preventDefault();
   }
 
-  protected update(id: number, match: MatchInput): void {
+  protected async update(id: number, match: MatchInput): Promise<void> {
     this.pending.set(true);
     this.error.set('');
-    this.matchApi
-      .update(id, match)
-      .pipe(
-        finalize(() => this.pending.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          this.saved = true;
-          void this.router.navigate(['/matches', id], { replaceUrl: true });
-        },
-        // Other errors, such as no connection, are shown by the error interceptor.
-        error: ({ status, error }: HttpErrorResponse) => {
-          if ([400, 404, 409].includes(status)) {
-            this.error.set(error?.message ?? 'Please check the details and try again.');
-          }
-        },
-      });
+    try {
+      await firstValueFrom(this.matchApi.update(id, match));
+    } catch (e) {
+      // Other errors, such as no connection, are shown by the error interceptor.
+      const { status, error } = e as HttpErrorResponse;
+      if ([400, 404, 409].includes(status)) {
+        this.error.set(error?.message ?? 'Please check the details and try again.');
+      }
+      return;
+    } finally {
+      this.pending.set(false);
+    }
+    this.saved = true;
+    void this.router.navigate(['/matches', id], { replaceUrl: true });
   }
 }

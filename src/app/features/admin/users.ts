@@ -3,13 +3,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
-  DestroyRef,
   ElementRef,
   inject,
+  resource,
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -18,7 +17,7 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
-import { filter, finalize, switchMap, tap } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
 import { Role, User, UserStatus } from '@shared/models/user.model';
@@ -42,13 +41,12 @@ export class Users {
   private readonly userApi = inject(UserApi);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   protected readonly pendingOnly: boolean =
     inject(ActivatedRoute).snapshot.data['pendingOnly'] ?? false;
 
-  protected readonly request = rxResource({ stream: () => this.userApi.list() });
+  protected readonly request = resource({ loader: () => firstValueFrom(this.userApi.list()) });
   /** The users of this page, before the filters. */
   protected readonly users = computed(() => {
     const all = this.request.hasValue() ? this.request.value() : [];
@@ -89,34 +87,30 @@ export class Users {
     this.status.set('');
   }
 
-  protected approve(user: User): void {
+  protected async approve(user: User): Promise<void> {
     const { id, firstName, lastName } = user;
     // The button keeps its focus while disabled, so it can still be clicked.
     if (this.isBusy()) return;
     this.error.set('');
     this.approvingId.set(id);
-    this.userApi
-      .approve(id)
-      .pipe(
-        finalize(() => this.approvingId.set(undefined)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (approved) => {
-          this.request.update((users) => users?.map((user) => (user.id === id ? approved : user)));
-          this.focusHeading();
-          this.snackBar.open(
-            `${firstName} ${lastName} can now log in as a ${approved.role}.`,
-            'Close',
-            { duration: 8000 },
-          );
-        },
-        error: (error: HttpErrorResponse) => this.showRefusal(error, user),
-      });
+    let approved: User;
+    try {
+      approved = await firstValueFrom(this.userApi.approve(id));
+    } catch (e) {
+      this.showRefusal(e as HttpErrorResponse, user);
+      return;
+    } finally {
+      this.approvingId.set(undefined);
+    }
+    this.request.update((users) => users?.map((user) => (user.id === id ? approved : user)));
+    this.focusHeading();
+    this.snackBar.open(`${firstName} ${lastName} can now log in as a ${approved.role}.`, 'Close', {
+      duration: 8000,
+    });
   }
 
   /** Asks first. */
-  protected remove(user: User): void {
+  protected async remove(user: User): Promise<void> {
     if (this.isBusy()) return;
     this.error.set('');
     const { id, firstName, lastName, username, role, status } = user;
@@ -131,26 +125,27 @@ export class Users {
       confirmLabel: 'Remove account',
       cancelLabel: 'Keep account',
     };
-    this.dialog
-      .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data })
-      .afterClosed()
-      .pipe(
-        filter((confirmed) => confirmed === true),
-        tap(() => this.removingId.set(id)),
-        switchMap(() => this.userApi.remove(id)),
-        finalize(() => this.removingId.set(undefined)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          this.request.update((users) => users?.filter((other) => other.id !== id));
-          this.focusHeading();
-          this.snackBar.open(`The account of ${firstName} ${lastName} was removed.`, 'Close', {
-            duration: 8000,
-          });
-        },
-        error: (error: HttpErrorResponse) => this.showRefusal(error, user),
-      });
+    const confirmed = await firstValueFrom(
+      this.dialog
+        .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, { data })
+        .afterClosed(),
+    );
+    if (confirmed !== true) return;
+
+    this.removingId.set(id);
+    try {
+      await firstValueFrom(this.userApi.remove(id));
+    } catch (e) {
+      this.showRefusal(e as HttpErrorResponse, user);
+      return;
+    } finally {
+      this.removingId.set(undefined);
+    }
+    this.request.update((users) => users?.filter((other) => other.id !== id));
+    this.focusHeading();
+    this.snackBar.open(`The account of ${firstName} ${lastName} was removed.`, 'Close', {
+      duration: 8000,
+    });
   }
 
   /** Other errors, such as no connection, are shown by the error interceptor. */

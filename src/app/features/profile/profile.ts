@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, ElementRef, inject, resource, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -9,7 +9,7 @@ import { MatInput } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { finalize, tap } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
 import { HasUnsavedChanges } from '@core/guards/unsaved-changes';
@@ -46,7 +46,6 @@ export class Profile implements HasUnsavedChanges {
   private readonly auth = inject(Auth);
   private readonly userApi = inject(UserApi);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
@@ -64,9 +63,13 @@ export class Profile implements HasUnsavedChanges {
     newPassword: [{ value: '', disabled: true }, [Validators.required, strongPassword]],
     confirmPassword: [{ value: '', disabled: true }, [Validators.required, sameAs('newPassword')]],
   });
-  protected readonly request = rxResource({
+  protected readonly request = resource({
     params: () => this.auth.user()?.id,
-    stream: ({ params: id }) => this.userApi.get(id).pipe(tap((user) => this.fillIn(user))),
+    loader: async ({ params: id }) => {
+      const user = await firstValueFrom(this.userApi.get(id));
+      this.fillIn(user);
+      return user;
+    },
   });
   protected readonly changingPassword = signal(false);
   protected readonly pending = signal(false);
@@ -108,7 +111,7 @@ export class Profile implements HasUnsavedChanges {
     this.heading().nativeElement.focus();
   }
 
-  protected save(id: number): void {
+  protected async save(id: number): Promise<void> {
     if (this.pending()) return;
     if (this.form.invalid) {
       this.focusField('.ng-invalid[formControlName]');
@@ -117,25 +120,23 @@ export class Profile implements HasUnsavedChanges {
     this.pending.set(true);
     this.error.set('');
     const sent = this.details();
-    this.userApi
-      .update(id, this.input())
-      .pipe(
-        finalize(() => this.pending.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (user) => {
-          this.savedDetails = sent;
-          this.auth.updateUser(user);
-          if (this.changingPassword()) {
-            // The focus may be in one of the fields that now disappear.
-            this.showPasswordFields(false);
-            this.heading().nativeElement.focus();
-          }
-          this.snackBar.open('Your profile was saved.', 'Close', { duration: 8000 });
-        },
-        error: (error: HttpErrorResponse) => this.showError(error),
-      });
+    let user: User;
+    try {
+      user = await firstValueFrom(this.userApi.update(id, this.input()));
+    } catch (e) {
+      this.showError(e as HttpErrorResponse);
+      return;
+    } finally {
+      this.pending.set(false);
+    }
+    this.savedDetails = sent;
+    this.auth.updateUser(user);
+    if (this.changingPassword()) {
+      // The focus may be in one of the fields that now disappear.
+      this.showPasswordFields(false);
+      this.heading().nativeElement.focus();
+    }
+    this.snackBar.open('Your profile was saved.', 'Close', { duration: 8000 });
   }
 
   private fillIn({ firstName, lastName, birthDate, gender, city, address = '' }: User): void {

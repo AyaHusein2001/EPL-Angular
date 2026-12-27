@@ -1,10 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, resource } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { map, switchMap } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { idFromUrl } from '@shared/id-from-url';
@@ -24,16 +23,13 @@ export class Confirmation {
 
   private readonly id = idFromUrl();
 
-  protected readonly request = rxResource({
+  protected readonly request = resource({
     params: () => this.id(),
-    stream: ({ params: id }) =>
-      this.reservationApi
-        .get(id)
-        .pipe(
-          switchMap((reservation) =>
-            this.matchApi.get(reservation.matchId).pipe(map((match) => ({ reservation, match }))),
-          ),
-        ),
+    loader: async ({ params: id }) => {
+      const reservation = await firstValueFrom(this.reservationApi.get(id));
+      const match = await firstValueFrom(this.matchApi.get(reservation.matchId));
+      return { reservation, match };
+    },
   });
   protected readonly ticket = computed(() =>
     this.request.hasValue() ? this.request.value() : undefined,

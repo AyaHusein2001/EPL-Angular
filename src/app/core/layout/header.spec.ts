@@ -74,7 +74,7 @@ describe('Header', () => {
   it.each<[Role | 'guest', string[]]>([
     ['guest', ['Matches', 'Log in', 'Register']],
     ['fan', ['Matches', 'My reservations', 'Profile']],
-    ['manager', ['Matches', 'Add match', 'Stadiums']],
+    ['manager', ['Matches', 'Stadiums']],
     ['administrator', ['Matches', 'Users', 'Approvals']],
   ])('should show a %s the links %j', async (role, links) => {
     await create(role);
@@ -82,12 +82,12 @@ describe('Header', () => {
     expect((await accountMenu()) !== null).toBe(role !== 'guest');
   });
 
-  it('should mark only "Add match" as current on its page', async () => {
+  it('should mark only "Stadiums" as current on its page', async () => {
     await create('manager');
-    await TestBed.inject(Router).navigateByUrl('/matches/new');
+    await TestBed.inject(Router).navigateByUrl('/stadiums');
     await fixture.whenStable();
     const current = fixture.nativeElement.querySelectorAll('nav [aria-current=page]');
-    expect([...current].map((link) => link.textContent.trim())).toEqual(['Add match']);
+    expect([...current].map((link) => link.textContent.trim())).toEqual(['Stadiums']);
   });
 
   it('should update on login and logout without a refresh', async () => {

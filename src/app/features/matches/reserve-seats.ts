@@ -1,12 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, linkedSignal, resource, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { EMPTY, forkJoin, switchMap } from 'rxjs';
+import { EMPTY, firstValueFrom, switchMap } from 'rxjs';
 import { LiveSeats, SeatUpdate } from '@core/api/live-seats';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
@@ -32,15 +32,17 @@ export class ReserveSeats {
 
   private readonly id = idFromUrl();
 
-  protected readonly request = rxResource({
+  protected readonly request = resource({
     params: () => this.id(),
-    stream: ({ params: id }) =>
-      forkJoin({
+    loader: async ({ params: id }) => {
+      const [matches, reservations, reservedSeats] = await Promise.all([
         // All of them, to find when the fan's other matches are.
-        matches: this.matchApi.list(),
-        reservations: this.reservationApi.list(),
-        reservedSeats: this.matchApi.reservedSeats(id),
-      }),
+        firstValueFrom(this.matchApi.list()),
+        firstValueFrom(this.reservationApi.list()),
+        firstValueFrom(this.matchApi.reservedSeats(id)),
+      ]);
+      return { matches, reservations, reservedSeats };
+    },
   });
   private readonly loaded = computed(() =>
     this.request.hasValue() ? this.request.value() : undefined,

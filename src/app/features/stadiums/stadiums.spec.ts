@@ -73,6 +73,7 @@ describe('Stadiums', () => {
 
     response.next(ASWAN);
     response.complete();
+    await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     expect(names()).toEqual(['Aswan Stadium', 'Cairo Stadium', 'Suez Stadium']);
     expect(page.textContent).toContain('Aswan Stadium was added.');
