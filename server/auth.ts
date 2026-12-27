@@ -19,6 +19,8 @@ const GENDERS: readonly unknown[] = ['male', 'female'];
 export interface UserStore {
   all(): StoredUser[];
   add(user: StoredUser): void;
+  /** Replaces the user with the same id. */
+  update(user: StoredUser): void;
 }
 
 /** Removes the password hash. Every user sent to a client must go through here. */
@@ -125,6 +127,23 @@ export function register(users: UserStore): RequestHandler {
     };
     users.add(user);
     res.status(201).json(toPublicUser(user));
+  };
+}
+
+/**
+ * Use after checking that the user is an administrator. The role is the one asked for at
+ * registration; the request body is ignored. Approving twice is harmless.
+ */
+export function approveUser(users: UserStore): RequestHandler {
+  return (req, res) => {
+    const user = users.all().find(({ id }) => String(id) === req.params['id']);
+    if (!user) {
+      res.status(404).json({ message: 'This user does not exist.' });
+      return;
+    }
+    const approved: StoredUser = { ...user, status: 'approved' };
+    users.update(approved);
+    res.json(toPublicUser(approved));
   };
 }
 

@@ -1,7 +1,16 @@
 import type { Application, ErrorRequestHandler, RequestHandler } from 'express';
 import jsonServer from 'json-server';
 import type { UserStore } from './auth.ts';
-import { allow, authenticate, currentUser, forbid, login, register, toPublicUser } from './auth.ts';
+import {
+  allow,
+  approveUser,
+  authenticate,
+  currentUser,
+  forbid,
+  login,
+  register,
+  toPublicUser,
+} from './auth.ts';
 import type { Database } from './db.model.ts';
 import type { MatchStore } from './matches.ts';
 import { createMatch, listReservedSeats, updateMatch } from './matches.ts';
@@ -28,6 +37,11 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
     all: () => db().users,
     add: (user) => {
       db().users.push(user);
+      crud.db.write();
+    },
+    update: (user) => {
+      const list = db().users;
+      list[list.findIndex(({ id }) => id === user.id)] = user;
       crud.db.write();
     },
   };
@@ -88,7 +102,7 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
   app.post('/stadiums', signedIn, allow('manager'), createStadium(stadiums));
   app.put('/matches/:id', signedIn, allow('manager'), updateMatch(matches));
 
-  // Users: administrators read all, everyone else only their own record.
+  // Users: administrators read and approve all, everyone else reads only their own record.
   app.get('/users', signedIn, allow('administrator'), (_req, res) => {
     res.json(db().users.map(toPublicUser));
   });
@@ -102,6 +116,7 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
     if (user) res.json(toPublicUser(user));
     else notFound(res);
   });
+  app.post('/users/:id/approval', signedIn, allow('administrator'), approveUser(users));
 
   // Reservations: fans read, create and cancel their own. Never open these to JSON Server's router.
   app.get('/reservations', signedIn, allow('fan'), (_req, res) => {

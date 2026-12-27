@@ -10,6 +10,7 @@ import { MatchApi } from './match-api';
 import { ReservationApi } from './reservation-api';
 import { StadiumApi } from './stadium-api';
 import { TeamApi } from './team-api';
+import { UserApi } from './user-api';
 
 const API = 'http://api.test';
 const TEAMS: Team[] = [
@@ -55,6 +56,17 @@ describe('data services', () => {
     respond('GET', '/teams', TEAMS);
     respond('GET', '/stadiums', STADIUMS);
   }
+
+  it('should read the users and approve one', async () => {
+    const user = { id: 5, username: 'nour', status: 'pending' };
+    const all = firstValueFrom(TestBed.inject(UserApi).list());
+    respond('GET', '/users', [user]);
+    expect(await all).toEqual([user]);
+
+    const approved = firstValueFrom(TestBed.inject(UserApi).approve(5));
+    respond('POST', '/users/5/approval', { ...user, status: 'approved' });
+    expect((await approved).status).toBe('approved');
+  });
 
   it("should read the fan's reservations", async () => {
     const reservation = { id: 1, ticketNumber: 'EPL-1', userId: 3, matchId: 7, seats: ['A1'] };

@@ -489,6 +489,60 @@ describe('API', () => {
     });
   });
 
+  describe('approving users', () => {
+    const NEW_ID = 5;
+    const approve = (token?: string, id = NEW_ID, body?: object) =>
+      call('POST', `/users/${id}/approval`, { token, body });
+    const logIn = () =>
+      call('POST', '/auth/login', {
+        body: { username: NEW_USER.username, password: NEW_USER.password },
+      });
+
+    for (const role of ['fan', 'manager']) {
+      it(`lets a person log in as a ${role} when they asked for that`, async () => {
+        await call('POST', '/auth/register', { body: { ...NEW_USER, role } });
+        assert.equal((await logIn()).status, 403);
+
+        const { status, body, text } = await approve(await tokenFor('admin'));
+        assert.equal(status, 200);
+        assert.equal(body.id, NEW_ID);
+        assert.equal(body.status, 'approved');
+        assert.ok(!text.includes('passwordHash'));
+
+        const login = await logIn();
+        assert.equal(login.status, 200);
+        assert.equal(login.body.user.role, role);
+        assert.equal((jwt.verify(login.body.token, SECRET) as jwt.JwtPayload)['role'], role);
+      });
+    }
+
+    it('changes only the status, whatever the client sends', async () => {
+      await call('POST', '/auth/register', { body: NEW_USER });
+      const before = structuredClone(data.users);
+      const body = { id: 1, role: 'administrator', username: 'root', status: 'pending' };
+      assert.equal((await approve(await tokenFor('admin'), NEW_ID, body)).status, 200);
+      before.at(-1)!.status = 'approved';
+      assert.deepEqual(data.users, before);
+    });
+
+    it('accepts a second approval, and answers 404 for an unknown user', async () => {
+      await call('POST', '/auth/register', { body: NEW_USER });
+      const admin = await tokenFor('admin');
+      assert.equal((await approve(admin)).status, 200);
+      assert.equal((await approve(admin)).status, 200);
+      assert.equal((await approve(admin, 99)).status, 404);
+      assert.equal(data.users.length, 5);
+    });
+
+    it('is only for administrators', async () => {
+      await call('POST', '/auth/register', { body: NEW_USER });
+      assert.equal((await approve()).status, 401);
+      assert.equal((await approve(await tokenFor('fan1'))).status, 403);
+      assert.equal((await approve(await tokenFor('manager'))).status, 403);
+      assert.equal(data.users.at(-1)!.status, 'pending');
+    });
+  });
+
   describe('access', () => {
     let tokens: Record<'admin' | 'manager' | 'fan1', string>;
     beforeEach(async () => {
