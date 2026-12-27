@@ -41,7 +41,7 @@ export class MatchApi {
     ]).pipe(map(([match, teams, stadiums]) => withDetails(match, teams, stadiums)));
   }
 
-  /** The labels of the reserved seats, such as `B12`. Managers only. */
+  /** The labels of the reserved seats, such as `B12`. */
   reservedSeats(id: number): Observable<string[]> {
     return this.http.get<string[]>(`${this.url}/${id}/seats`);
   }

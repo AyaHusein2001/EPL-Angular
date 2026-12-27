@@ -58,7 +58,7 @@ export function updateMatch(store: MatchStore): RequestHandler {
   };
 }
 
-/** Lists the labels of the reserved seats, and nothing about who holds them. */
+/** Lists the labels of the reserved seats. Anyone can call it, so it must not say who holds them. */
 export function listReservedSeats(store: MatchStore): RequestHandler {
   return (req, res) => {
     const match = findMatch(store, req.params['id']);

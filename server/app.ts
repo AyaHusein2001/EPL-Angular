@@ -61,12 +61,12 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
   for (const collection of ['matches', 'teams', 'stadiums']) {
     app.get([`/${collection}`, `/${collection}/:id`], crud);
   }
+  app.get('/matches/:id/seats', listReservedSeats(matches));
 
   // Managers maintain matches and stadiums.
   app.post('/matches', signedIn, allow('manager'), createMatch(matches));
   app.post('/stadiums', signedIn, allow('manager'), createStadium(stadiums));
   app.put('/matches/:id', signedIn, allow('manager'), updateMatch(matches));
-  app.get('/matches/:id/seats', signedIn, allow('manager'), listReservedSeats(matches));
 
   // Users: administrators read all, everyone else only their own record.
   app.get('/users', signedIn, allow('administrator'), (_req, res) => {

@@ -9,11 +9,12 @@ import { Auth } from '@core/auth/auth';
 import { matchPhase } from '@shared/models/match-schedule';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { MatchPhaseBadge } from '@shared/ui/match-phase-badge';
+import { SeatMap } from '@shared/ui/seat-map';
 import { matchIdFromUrl } from './match-id';
 
 @Component({
   selector: 'app-match-page',
-  imports: [CairoDate, MatButton, MatchPhaseBadge, MatProgressSpinner, RouterLink],
+  imports: [CairoDate, MatButton, MatchPhaseBadge, MatProgressSpinner, RouterLink, SeatMap],
   templateUrl: './match-page.html',
 })
 export class MatchPage {
@@ -29,6 +30,18 @@ export class MatchPage {
   protected readonly match = computed(() =>
     this.request.hasValue() ? this.request.value() : undefined,
   );
+  /** Loaded apart from the match, so its details still show if this fails. */
+  protected readonly seatsRequest = rxResource({
+    params: () => this.match()?.id,
+    stream: ({ params: id }) => this.matchApi.reservedSeats(id),
+  });
+  protected readonly seats = computed(() => {
+    const match = this.match();
+    if (!match || !this.seatsRequest.hasValue()) return undefined;
+    const reserved = this.seatsRequest.value();
+    const total = match.stadium.rows * match.stadium.seatsPerRow;
+    return { reserved, vacantCount: total - reserved.length };
+  });
   protected readonly phase = computed(() => {
     const match = this.match();
     return match && matchPhase(match);

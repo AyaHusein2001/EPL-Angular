@@ -85,8 +85,8 @@ Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are 
 | --------------------------------------------------- | -------------------------------------- |
 | `POST /auth/register`, `POST /auth/login`           | Anyone                                 |
 | `GET /matches`, `/teams`, `/stadiums` (and `/:id`)  | Anyone                                 |
+| `GET /matches/:id/seats` (labels of reserved seats) | Anyone                                 |
 | `POST /matches`, `PUT /matches/:id`                 | Managers                               |
-| `GET /matches/:id/seats` (labels of reserved seats) | Managers                               |
 | `POST /stadiums`                                    | Managers                               |
 | `GET /users`                                        | Administrators                         |
 | `GET /users/:id`                                    | Administrators, or the user themselves |

@@ -35,6 +35,7 @@ describe('MatchPage', () => {
   let page: HTMLElement;
   let harness: RouterTestingHarness;
   const get = vi.fn<MatchApi['get']>();
+  const reservedSeats = vi.fn<MatchApi['reservedSeats']>();
 
   async function open(
     {
@@ -57,7 +58,7 @@ describe('MatchPage', () => {
           { path: 'matches/:id', component: MatchPage },
           { path: '**', children: [] },
         ]),
-        { provide: MatchApi, useValue: { get } },
+        { provide: MatchApi, useValue: { get, reservedSeats } },
       ],
     });
     harness = await RouterTestingHarness.create(url);
@@ -75,6 +76,7 @@ describe('MatchPage', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     get.mockReset();
+    reservedSeats.mockReset().mockReturnValue(of(['A2', 'C5', 'C6']));
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -86,7 +88,7 @@ describe('MatchPage', () => {
     await stable();
     expect(get).toHaveBeenCalledExactlyOnceWith(7);
     expect(heading()).toBe('Al Ahly vs Zamalek');
-    const details = [...page.querySelectorAll('dl > div')].map((item) => [
+    const details = [...page.querySelector('dl')!.querySelectorAll('div')].map((item) => [
       item.querySelector('dt')!.textContent,
       ...[...item.querySelectorAll('dd')].map((value) => value.textContent!.trim()),
     ]);
@@ -123,6 +125,80 @@ describe('MatchPage', () => {
     await stable();
     expect(page.textContent).toContain('This match has started');
     expect(page.querySelector('app-match-phase-badge')?.textContent).toContain('in progress');
+  });
+
+  describe('seats', () => {
+    const totals = () =>
+      [...page.querySelectorAll('section dl > div')].map((item) =>
+        [...item.children].map((part) => part.textContent!.trim()).join(': '),
+      );
+    const drawn = (status: string) =>
+      [...page.querySelectorAll('[role=gridcell]')]
+        .map((seat) => seat.getAttribute('aria-label')!)
+        .filter((label) => label.endsWith(status));
+
+    it.each<[Role | 'guest', string]>([
+      ['guest', BEFORE],
+      ['fan', BEFORE],
+      ['administrator', BEFORE],
+      ['manager', BEFORE],
+      ['manager', DURING],
+      ['manager', AFTER],
+    ])('should show a %s at %s the seats, with totals that match the map', async (role, now) => {
+      await open({ role, now });
+      await stable();
+      expect(reservedSeats).toHaveBeenCalledExactlyOnceWith(7);
+      expect(totals()).toEqual(['Vacant seats: 47', 'Reserved seats: 3']);
+      expect(drawn('vacant')).toHaveLength(47);
+      expect(drawn('reserved')).toEqual([
+        'Row A, seat 2, reserved',
+        'Row C, seat 5, reserved',
+        'Row C, seat 6, reserved',
+      ]);
+    });
+
+    it('should not let anyone select a seat here', async () => {
+      await open({ role: 'fan' });
+      await stable();
+      page.querySelector<HTMLElement>('[role=gridcell]')!.click();
+      await stable();
+      expect(page.querySelector('[role=grid]')!.getAttribute('aria-readonly')).toBe('true');
+      expect(drawn('selected')).toEqual([]);
+    });
+
+    it('should show the match while the seats are loading', async () => {
+      const response = new Subject<string[]>();
+      reservedSeats.mockReturnValue(response);
+      await open();
+      await vi.waitFor(() =>
+        expect(page.querySelector('[role=status]')?.textContent).toContain('Loading seats'),
+      );
+      expect(heading()).toBe('Al Ahly vs Zamalek');
+      expect(totals()).toEqual([]);
+      response.next([]);
+      response.complete();
+      await stable();
+      expect(page.querySelector('[role=status]')).toBeNull();
+      expect(totals()).toEqual(['Vacant seats: 50', 'Reserved seats: 0']);
+    });
+
+    it('should keep the match when the seats fail, and load them again on request', async () => {
+      reservedSeats.mockReturnValue(failWith(500));
+      await open();
+      await stable();
+      expect(heading()).toBe('Al Ahly vs Zamalek');
+      expect(page.querySelector('[role=alert]')?.textContent).toContain(
+        'seats could not be loaded',
+      );
+      expect(page.querySelector('[role=grid]')).toBeNull();
+      reservedSeats.mockReturnValue(of(['A1']));
+      const loader = TestbedHarnessEnvironment.loader(harness.fixture);
+      await (await loader.getHarness(MatButtonHarness.with({ text: 'Try again' }))).click();
+      await stable();
+      expect(page.querySelector('[role=alert]')).toBeNull();
+      expect(totals()).toEqual(['Vacant seats: 49', 'Reserved seats: 1']);
+      expect(get).toHaveBeenCalledOnce();
+    });
   });
 
   it('should show a not-found message for an unknown id', async () => {

@@ -352,13 +352,14 @@ describe('API', () => {
       }
     });
 
-    it('lets only managers read which seats are reserved, without saying by whom', async () => {
-      const read = (token?: string) => call('GET', '/matches/3/seats', { token });
-      assert.equal((await read()).status, 401);
-      assert.equal((await read(tokens.fan1)).status, 403);
-      assert.equal((await read(tokens.admin)).status, 403);
-      assert.deepEqual((await read(tokens.manager)).body, ['C5', 'C6', 'C7']);
-      const other = (id: number) => call('GET', `/matches/${id}/seats`, { token: tokens.manager });
+    it('lets anyone read which seats are reserved, without saying by whom', async () => {
+      for (const token of [undefined, tokens.fan1, tokens.manager, tokens.admin]) {
+        const { status, body } = await call('GET', '/matches/3/seats', { token });
+        assert.equal(status, 200);
+        // Only labels: seats of both fans, with nothing to tell them apart.
+        assert.deepEqual(body, ['C5', 'C6', 'C7']);
+      }
+      const other = (id: number) => call('GET', `/matches/${id}/seats`);
       assert.deepEqual((await other(5)).body, []);
       assert.equal((await other(99)).status, 404);
     });

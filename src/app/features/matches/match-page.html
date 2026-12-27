@@ -45,7 +45,7 @@
   </dl>
 
   <section class="mt-10">
-    <h2 class="text-2xl font-bold">VIP lounge</h2>
+    <h2 #seatsTitle tabindex="-1" class="text-2xl font-bold">VIP lounge</h2>
     <p class="mt-1 mb-4 text-on-surface-variant">
       {{ match.stadium.rows }} rows of {{ match.stadium.seatsPerRow }} seats,
       {{ match.stadium.rows * match.stadium.seatsPerRow }} in total.
@@ -76,6 +76,42 @@
           </a>
         }
       }
+    }
+
+    @if (seatsRequest.isLoading()) {
+      <div role="status" class="mt-6 flex items-center gap-3">
+        <mat-progress-spinner mode="indeterminate" diameter="24" aria-hidden="true" />
+        Loading seats…
+      </div>
+    } @else if (seats(); as seats) {
+      <dl class="mt-6 mb-4 flex gap-8">
+        <div>
+          <dt class="text-sm text-on-surface-variant">Vacant seats</dt>
+          <dd class="text-2xl font-bold">{{ seats.vacantCount }}</dd>
+        </div>
+        <div>
+          <dt class="text-sm text-on-surface-variant">Reserved seats</dt>
+          <dd class="text-2xl font-bold">{{ seats.reserved.length }}</dd>
+        </div>
+      </dl>
+      <app-seat-map
+        [viewOnly]="true"
+        [rows]="match.stadium.rows"
+        [seatsPerRow]="match.stadium.seatsPerRow"
+        [reserved]="seats.reserved"
+      />
+    } @else {
+      <div role="alert" class="mt-6 rounded-lg bg-error-container p-4 text-on-error-container">
+        The seats could not be loaded.
+      </div>
+      <button
+        matButton="outlined"
+        type="button"
+        class="mt-4"
+        (click)="seatsRequest.reload(); seatsTitle.focus()"
+      >
+        Try again
+      </button>
     }
   </section>
 } @else {
