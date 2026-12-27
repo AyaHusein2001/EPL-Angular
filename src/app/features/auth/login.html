@@ -1,0 +1,39 @@
+<div class="mx-auto max-w-md">
+  <h1 class="mb-6 text-3xl font-bold">Log in</h1>
+
+  <form class="flex flex-col gap-2" [formGroup]="form" (ngSubmit)="submit()">
+    <div role="alert">
+      @if (error()) {
+        <p class="mb-4 rounded-lg bg-error-container p-4 text-on-error-container">{{ error() }}</p>
+      }
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Username</mat-label>
+      <input
+        matInput
+        formControlName="username"
+        autocomplete="username"
+        autocapitalize="none"
+        spellcheck="false"
+      />
+      <mat-error>Enter your username.</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Password</mat-label>
+      <input matInput type="password" formControlName="password" autocomplete="current-password" />
+      <mat-error>Enter your password.</mat-error>
+    </mat-form-field>
+
+    <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
+    <button matButton="filled" type="submit" [disabled]="pending()" disabledInteractive>
+      {{ pending() ? 'Logging in…' : 'Log in' }}
+    </button>
+  </form>
+
+  <p class="mt-6 text-center">
+    New here?
+    <a routerLink="/auth/register" class="font-medium text-primary underline">Create an account</a>
+  </p>
+</div>
