@@ -11,6 +11,21 @@ function cairoOffset(at: Date): string {
   return parts.find((part) => part.type === 'timeZoneName')!.value.replace('GMT', '');
 }
 
+const localFormatter = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Africa/Cairo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** The Cairo wall-clock time (`YYYY-MM-DDTHH:mm`) of an ISO date and time. */
+export function isoToCairo(iso: string): string {
+  // Swedish dates already have this order: 2027-01-10 20:00.
+  return localFormatter.format(new Date(iso)).replace(' ', 'T');
+}
+
 /**
  * Adds Cairo's offset to a Cairo wall-clock time (`YYYY-MM-DDTHH:mm`), wherever the user is.
  * Returns an empty string if it is not a date and time.

@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, input, output } from '@angular/core';
+import { Component, ElementRef, inject, input, OnInit, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
@@ -6,8 +6,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { merge } from 'rxjs';
-import { cairoToIso } from '@shared/models/cairo-time';
-import { MatchInput } from '@shared/models/match.model';
+import { cairoToIso, isoToCairo } from '@shared/models/cairo-time';
+import { Match, MatchInput } from '@shared/models/match.model';
 import { Stadium } from '@shared/models/stadium.model';
 import { Team } from '@shared/models/team.model';
 import { notBlank } from '@shared/validators/account-validators';
@@ -25,9 +25,13 @@ const REQUIRED_TEXT = [Validators.required, notBlank];
   imports: [MatButton, MatFormFieldModule, MatInput, MatSelectModule, ReactiveFormsModule],
   templateUrl: './match-form.html',
 })
-export class MatchForm {
+export class MatchForm implements OnInit {
   readonly teams = input.required<Team[]>();
   readonly stadiums = input.required<Stadium[]>();
+  /** The match to edit. Leave it out for a new one. Only its first value is used. */
+  readonly match = input<Match>();
+  /** Keeps the stadium as it is, because fans already hold seats there. */
+  readonly stadiumLocked = input(false);
   readonly submitLabel = input.required<string>();
   readonly pending = input(false);
   /** Why the API refused the match, if it did. */
@@ -35,6 +39,7 @@ export class MatchForm {
   /** Emits only when every field is valid. */
   readonly save = output<MatchInput>();
 
+  private savedValues = '';
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -59,6 +64,34 @@ export class MatchForm {
     merge(mainReferee.valueChanges, linesman1.valueChanges)
       .pipe(takeUntilDestroyed())
       .subscribe(() => linesman2.updateValueAndValidity());
+  }
+
+  ngOnInit(): void {
+    const match = this.match();
+    if (match) {
+      const { homeTeamId, awayTeamId, stadiumId, kickoff, mainReferee, linesmen } = match;
+      const [linesman1, linesman2] = linesmen;
+      this.form.setValue({
+        homeTeamId,
+        awayTeamId,
+        stadiumId,
+        kickoff: isoToCairo(kickoff),
+        mainReferee,
+        linesman1,
+        linesman2,
+      });
+    }
+    if (this.stadiumLocked()) this.form.controls.stadiumId.disable();
+    this.savedValues = this.values();
+  }
+
+  /** Whether any field differs from what the form opened with. */
+  hasChanges(): boolean {
+    return this.values() !== this.savedValues;
+  }
+
+  private values(): string {
+    return JSON.stringify(this.form.getRawValue());
   }
 
   protected submit(): void {

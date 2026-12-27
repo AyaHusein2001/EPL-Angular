@@ -35,13 +35,16 @@
     </mat-error>
   </mat-form-field>
 
-  <mat-form-field appearance="outline">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>Stadium</mat-label>
     <mat-select formControlName="stadiumId" required>
       @for (stadium of stadiums(); track stadium.id) {
         <mat-option [value]="stadium.id">{{ stadium.name }}, {{ stadium.city }}</mat-option>
       }
     </mat-select>
+    @if (stadiumLocked()) {
+      <mat-hint>Seats are already reserved for this match, so the stadium cannot change.</mat-hint>
+    }
     <mat-error>Choose the stadium.</mat-error>
   </mat-form-field>
 

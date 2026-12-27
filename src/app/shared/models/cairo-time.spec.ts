@@ -1,4 +1,4 @@
-import { cairoToIso } from './cairo-time';
+import { cairoToIso, isoToCairo } from './cairo-time';
 
 describe('cairoToIso', () => {
   it.each([
@@ -15,5 +15,15 @@ describe('cairoToIso', () => {
 
   it.each(['', '2027-01-10', '12027-01-10T20:00', 'soon'])('should refuse "%s"', (local) => {
     expect(cairoToIso(local)).toBe('');
+  });
+});
+
+describe('isoToCairo', () => {
+  it.each([
+    ['2027-01-10T18:05:00Z', '2027-01-10T20:05'],
+    ['2027-07-10T21:00:00Z', '2027-07-11T00:00'],
+    ['2027-07-10T20:00:00+03:00', '2027-07-10T20:00'],
+  ])('should turn %s into Cairo time', (iso, local) => {
+    expect(isoToCairo(iso)).toBe(local);
   });
 });

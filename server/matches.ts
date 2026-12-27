@@ -1,13 +1,16 @@
-import type { RequestHandler } from 'express';
-import type { Match } from '../src/app/shared/models/match.model.ts';
+import type { RequestHandler, Response } from 'express';
+import { matchPhase } from '../src/app/shared/models/match-schedule.ts';
+import type { Match, MatchInput } from '../src/app/shared/models/match.model.ts';
 import { isCalendarDate } from '../src/app/shared/validators/account-rules.ts';
 import { isFutureKickoff, isSameName } from '../src/app/shared/validators/match-rules.ts';
 import type { Database } from './db.model.ts';
 
 /** The parts of the database that matches need. */
 export interface MatchStore {
-  all(): Pick<Database, 'matches' | 'teams' | 'stadiums'>;
+  all(): Pick<Database, 'matches' | 'teams' | 'stadiums' | 'reservations'>;
   add(match: Match): void;
+  /** Replaces the match with the same id. */
+  update(match: Match): void;
 }
 
 /** Use after checking that the user is a manager. */
@@ -16,23 +19,79 @@ export function createMatch(store: MatchStore): RequestHandler {
     const body: Record<string, unknown> = req.body ?? {};
     const problem = matchProblem(body, store);
     if (problem) {
-      res.status(400).json({ message: problem });
+      refuse(res, 400, problem);
       return;
     }
-
-    // Fields are copied one by one, so a client cannot set its own id or add other fields.
-    const [linesman1, linesman2] = body['linesmen'] as string[];
-    const match: Match = {
-      id: Math.max(0, ...store.all().matches.map(({ id }) => id)) + 1,
-      homeTeamId: body['homeTeamId'] as number,
-      awayTeamId: body['awayTeamId'] as number,
-      stadiumId: body['stadiumId'] as number,
-      kickoff: body['kickoff'] as string,
-      mainReferee: (body['mainReferee'] as string).trim(),
-      linesmen: [linesman1.trim(), linesman2.trim()],
-    };
+    const id = Math.max(0, ...store.all().matches.map((match) => match.id)) + 1;
+    const match: Match = { id, ...matchFields(body) };
     store.add(match);
     res.status(201).json(match);
+  };
+}
+
+/** Replaces a match. Use after checking that the user is a manager. */
+export function updateMatch(store: MatchStore): RequestHandler {
+  return (req, res) => {
+    const current = findMatch(store, req.params['id']);
+    if (!current) {
+      refuse(res, 404, 'Not found.');
+      return;
+    }
+    if (matchPhase(current) === 'finished') {
+      refuse(res, 409, 'This match is finished, so it can no longer be edited.');
+      return;
+    }
+    const body: Record<string, unknown> = req.body ?? {};
+    const problem = matchProblem(body, store);
+    if (problem) {
+      refuse(res, 400, problem);
+      return;
+    }
+    // Another stadium may not have the seats that fans already hold.
+    if (body['stadiumId'] !== current.stadiumId && reservedSeats(store, current.id).length) {
+      refuse(res, 409, 'The stadium cannot change, because seats are already reserved.');
+      return;
+    }
+    const match: Match = { id: current.id, ...matchFields(body) };
+    store.update(match);
+    res.json(match);
+  };
+}
+
+/** Lists the labels of the reserved seats, and nothing about who holds them. */
+export function listReservedSeats(store: MatchStore): RequestHandler {
+  return (req, res) => {
+    const match = findMatch(store, req.params['id']);
+    if (match) res.json(reservedSeats(store, match.id));
+    else refuse(res, 404, 'Not found.');
+  };
+}
+
+function findMatch(store: MatchStore, id: unknown): Match | undefined {
+  return store.all().matches.find((match) => String(match.id) === id);
+}
+
+function reservedSeats(store: MatchStore, matchId: number): string[] {
+  return store
+    .all()
+    .reservations.filter((reservation) => reservation.matchId === matchId)
+    .flatMap(({ seats }) => seats);
+}
+
+function refuse(res: Response, status: number, message: string): void {
+  res.status(status).json({ message });
+}
+
+/** Copies the fields one by one, so a client cannot change the id or add others. Check them first. */
+function matchFields(body: Record<string, unknown>): MatchInput {
+  const [linesman1, linesman2] = body['linesmen'] as string[];
+  return {
+    homeTeamId: body['homeTeamId'] as number,
+    awayTeamId: body['awayTeamId'] as number,
+    stadiumId: body['stadiumId'] as number,
+    kickoff: body['kickoff'] as string,
+    mainReferee: (body['mainReferee'] as string).trim(),
+    linesmen: [linesman1.trim(), linesman2.trim()],
   };
 }
 

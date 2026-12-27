@@ -54,6 +54,7 @@ server/          Local API: JSON Server with JWT login, and its seed data
 - Turn a date and time typed by the user into ISO 8601 with `cairoToIso` from `shared/models/cairo-time.ts`. It is always read as Cairo time.
 - Read the signed-in user from the signals on `Auth` in `@core/auth/auth`. Nothing else should read or write the stored session.
 - Protect routes with `authGuard` (any signed-in user), `guestGuard` or `roleGuard`, which reads `data.roles`. Guards only shape the UI; the API enforces access.
+- To ask before leaving a page with unsaved changes, add `unsavedChangesGuard` from `@core/guards/unsaved-changes` to the route's `canDeactivate`. For any other question, open `ConfirmDialog` from `@shared/ui/confirm-dialog`.
 - HTTP interceptors add the token and show a message for 401, 403, connection and server errors. Features handle only what is specific to them, such as 400, 404 and 409.
 - File names follow the current Angular style guide: `match-list.ts`, not `match-list.component.ts`.
 
@@ -76,17 +77,18 @@ Match dates are stored as ISO 8601 with a time zone. Show them with the `cairoDa
 
 ## API
 
-Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are returned as `{ "message": "..." }`. `POST /matches` returns 400 when the match breaks a rule.
+Everything is closed unless [server/app.ts](server/app.ts) opens it. Errors are returned as `{ "message": "..." }`. Creating or updating a match returns 400 when it breaks a rule. Updating returns 409 when the match is finished, or when its stadium would change after seats are reserved.
 
-| Route                                              | Who can use it                         |
-| -------------------------------------------------- | -------------------------------------- |
-| `POST /auth/register`, `POST /auth/login`          | Anyone                                 |
-| `GET /matches`, `/teams`, `/stadiums` (and `/:id`) | Anyone                                 |
-| `POST /matches`, `PUT` or `PATCH /matches/:id`     | Managers                               |
-| `POST /stadiums`                                   | Managers                               |
-| `GET /users`                                       | Administrators                         |
-| `GET /users/:id`                                   | Administrators, or the user themselves |
-| `GET /reservations` (and `/:id`)                   | Fans, for their own reservations       |
+| Route                                               | Who can use it                         |
+| --------------------------------------------------- | -------------------------------------- |
+| `POST /auth/register`, `POST /auth/login`           | Anyone                                 |
+| `GET /matches`, `/teams`, `/stadiums` (and `/:id`)  | Anyone                                 |
+| `POST /matches`, `PUT /matches/:id`                 | Managers                               |
+| `GET /matches/:id/seats` (labels of reserved seats) | Managers                               |
+| `POST /stadiums`                                    | Managers                               |
+| `GET /users`                                        | Administrators                         |
+| `GET /users/:id`                                    | Administrators, or the user themselves |
+| `GET /reservations` (and `/:id`)                    | Fans, for their own reservations       |
 
 Login returns `{ token, user }`. Send the token as `Authorization: Bearer <token>`. It lasts 2 hours and holds the user id (`sub`), `role` and expiry (`exp`).
 

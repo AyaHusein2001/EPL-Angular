@@ -1,0 +1,48 @@
+<div class="mx-auto max-w-2xl">
+  <h1 #heading tabindex="-1" class="mb-2 text-3xl font-bold">Edit match</h1>
+
+  @if (request.isLoading()) {
+    <div role="status" class="mt-6 flex items-center gap-3">
+      <mat-progress-spinner mode="indeterminate" diameter="24" aria-hidden="true" />
+      Loading match…
+    </div>
+  } @else if (notFound()) {
+    <p class="mb-6 text-on-surface-variant">
+      There is no match at this address. It may be mistyped.
+    </p>
+    <a matButton="filled" routerLink="/matches">See all matches</a>
+  } @else if (data(); as data) {
+    @if (data.finished) {
+      <p class="mb-6">This match is finished, so it can no longer be edited.</p>
+      <a matButton="filled" [routerLink]="['/matches', data.match.id]">Back to the match</a>
+    } @else {
+      <p class="mb-6 text-on-surface-variant">
+        {{ data.match.homeTeam.name }} vs {{ data.match.awayTeam.name }}. All fields are required.
+      </p>
+      <app-match-form
+        submitLabel="Save changes"
+        [match]="data.match"
+        [stadiumLocked]="data.reservedSeats.length > 0"
+        [teams]="data.choices.teams"
+        [stadiums]="data.choices.stadiums"
+        [pending]="pending()"
+        [error]="error()"
+        (save)="update(data.match.id, $event)"
+      />
+      <a matButton class="mt-4" [routerLink]="['/matches', data.match.id]">Cancel</a>
+    }
+  } @else {
+    <div role="alert" class="mt-6 rounded-lg bg-error-container p-4 text-on-error-container">
+      The match could not be loaded.
+    </div>
+    <!-- The button disappears while loading, so move focus somewhere that stays. -->
+    <button
+      matButton="outlined"
+      type="button"
+      class="mt-4"
+      (click)="request.reload(); heading.focus()"
+    >
+      Try again
+    </button>
+  }
+</div>

@@ -103,6 +103,12 @@ describe('data services', () => {
       expect((await result).message).toBe(`Match 7 refers to ${kind} 50, which does not exist.`);
     });
 
+    it('should read the reserved seats of a match', async () => {
+      const result = firstValueFrom(TestBed.inject(MatchApi).reservedSeats(7));
+      respond('GET', '/matches/7/seats', ['A1', 'B12']);
+      expect(await result).toEqual(['A1', 'B12']);
+    });
+
     it('should create a match', async () => {
       const result = firstValueFrom(TestBed.inject(MatchApi).create(NEW_MATCH));
       const { request, flush } = expectWrite('POST', '/matches');

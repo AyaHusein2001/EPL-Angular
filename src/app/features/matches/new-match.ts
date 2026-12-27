@@ -4,11 +4,10 @@ import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
-import { finalize, forkJoin, map } from 'rxjs';
+import { finalize } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
-import { StadiumApi } from '@core/api/stadium-api';
-import { TeamApi } from '@core/api/team-api';
 import { MatchInput } from '@shared/models/match.model';
+import { matchChoices } from './match-choices';
 import { MatchForm } from './match-form';
 
 @Component({
@@ -18,17 +17,10 @@ import { MatchForm } from './match-form';
 })
 export class NewMatch {
   private readonly matchApi = inject(MatchApi);
-  private readonly teamApi = inject(TeamApi);
-  private readonly stadiumApi = inject(StadiumApi);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly choices = rxResource({
-    stream: () =>
-      forkJoin({ teams: this.teamApi.list(), stadiums: this.stadiumApi.list() }).pipe(
-        map(({ teams, stadiums }) => ({ teams: byName(teams), stadiums: byName(stadiums) })),
-      ),
-  });
+  protected readonly choices = rxResource({ stream: matchChoices() });
   protected readonly pending = signal(false);
   protected readonly error = signal('');
 
@@ -52,8 +44,4 @@ export class NewMatch {
         },
       });
   }
-}
-
-function byName<T extends { name: string }>(items: T[]): T[] {
-  return [...items].sort((a, b) => a.name.localeCompare(b.name));
 }

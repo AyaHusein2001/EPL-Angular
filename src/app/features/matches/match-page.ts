@@ -1,15 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { MatchApi } from '@core/api/match-api';
 import { Auth } from '@core/auth/auth';
 import { matchPhase } from '@shared/models/match-schedule';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { MatchPhaseBadge } from '@shared/ui/match-phase-badge';
+import { matchIdFromUrl } from './match-id';
 
 @Component({
   selector: 'app-match-page',
@@ -19,16 +19,7 @@ import { MatchPhaseBadge } from '@shared/ui/match-phase-badge';
 export class MatchPage {
   private readonly matchApi = inject(MatchApi);
 
-  /** The id in the URL, or undefined if it cannot be one. Then nothing is requested. */
-  private readonly id = toSignal(
-    inject(ActivatedRoute).paramMap.pipe(
-      map((params) => {
-        const id = params.get('id') ?? '';
-        return /^[1-9]\d*$/.test(id) ? Number(id) : undefined;
-      }),
-    ),
-    { requireSync: true },
-  );
+  private readonly id = matchIdFromUrl();
 
   protected readonly role = inject(Auth).role;
   protected readonly request = rxResource({

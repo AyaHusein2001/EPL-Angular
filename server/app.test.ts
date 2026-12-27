@@ -223,6 +223,56 @@ describe('API', () => {
     });
   });
 
+  // In the seed, matches 1 and 2 are finished, 3 has reserved seats and 5 has none.
+  describe('update match', () => {
+    let token: string;
+    beforeEach(async () => {
+      token = await tokenFor('manager');
+    });
+    const put = (id: number, body: unknown) => call('PUT', `/matches/${id}`, { token, body });
+
+    it('replaces the match but keeps its id and only the known fields', async () => {
+      const { status, body } = await put(5, { ...NEW_MATCH, id: 1, note: 'x' });
+      assert.equal(status, 200);
+      assert.deepEqual(body, { id: 5, ...NEW_MATCH });
+      assert.deepEqual((await call('GET', '/matches/5')).body, { id: 5, ...NEW_MATCH });
+      assert.equal(data.matches.length, 12);
+    });
+
+    it('returns 400 for the same mistakes as creating one', async () => {
+      const before = JSON.stringify(data.matches);
+      for (const wrong of [
+        { awayTeamId: NEW_MATCH.homeTeamId },
+        { stadiumId: 99 },
+        { kickoff: new Date(Date.now() - 1000).toISOString() },
+        { mainReferee: 'Tarek Adel' },
+        { linesmen: undefined },
+      ]) {
+        assert.equal((await put(5, { ...NEW_MATCH, ...wrong })).status, 400, JSON.stringify(wrong));
+      }
+      assert.equal(JSON.stringify(data.matches), before);
+    });
+
+    it('keeps the stadium once seats are reserved, but lets the rest change', async () => {
+      const { stadiumId } = data.matches[2];
+      const moved = await put(3, { ...NEW_MATCH, stadiumId: stadiumId + 1 });
+      assert.equal(moved.status, 409);
+      assert.match(moved.body.message, /seats are already reserved/);
+      assert.equal(data.matches[2].stadiumId, stadiumId);
+      assert.equal((await put(3, { ...NEW_MATCH, stadiumId })).status, 200);
+      assert.equal(data.matches[2].mainReferee, NEW_MATCH.mainReferee);
+    });
+
+    it('returns 409 for a finished match and 404 for an unknown one', async () => {
+      const before = JSON.stringify(data.matches);
+      const finished = await put(1, NEW_MATCH);
+      assert.equal(finished.status, 409);
+      assert.match(finished.body.message, /finished/);
+      assert.equal((await put(99, NEW_MATCH)).status, 404);
+      assert.equal(JSON.stringify(data.matches), before);
+    });
+  });
+
   describe('access', () => {
     let tokens: Record<'admin' | 'manager' | 'fan1', string>;
     beforeEach(async () => {
@@ -242,8 +292,7 @@ describe('API', () => {
     it('lets only managers write matches and stadiums', async () => {
       const writes: [string, string, object][] = [
         ['POST', '/matches', NEW_MATCH],
-        ['PATCH', '/matches/1', { note: 'x' }],
-        ['PUT', '/matches/1', { note: 'x' }],
+        ['PUT', '/matches/5', NEW_MATCH],
         ['POST', '/stadiums', { note: 'x' }],
       ];
       for (const [method, path, body] of writes) {
@@ -253,6 +302,25 @@ describe('API', () => {
         assert.equal(await status(tokens.admin), 403, path);
         assert.ok([200, 201].includes(await status(tokens.manager)), path);
       }
+    });
+
+    it('lets only managers read which seats are reserved, without saying by whom', async () => {
+      const read = (token?: string) => call('GET', '/matches/3/seats', { token });
+      assert.equal((await read()).status, 401);
+      assert.equal((await read(tokens.fan1)).status, 403);
+      assert.equal((await read(tokens.admin)).status, 403);
+      assert.deepEqual((await read(tokens.manager)).body, ['C5', 'C6', 'C7']);
+      const other = (id: number) => call('GET', `/matches/${id}/seats`, { token: tokens.manager });
+      assert.deepEqual((await other(5)).body, []);
+      assert.equal((await other(99)).status, 404);
+    });
+
+    it('lets nobody change part of a match, which would skip the checks', async () => {
+      const { status } = await call('PATCH', '/matches/5', {
+        token: tokens.manager,
+        body: { stadiumId: 1 },
+      });
+      assert.equal(status, 403);
     });
 
     it('lets only administrators list users, without password hashes', async () => {

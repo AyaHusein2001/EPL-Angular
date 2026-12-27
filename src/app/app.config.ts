@@ -5,7 +5,12 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideRouter, TitleStrategy, withInMemoryScrolling } from '@angular/router';
+import {
+  provideRouter,
+  TitleStrategy,
+  withInMemoryScrolling,
+  withRouterConfig,
+} from '@angular/router';
 import { Auth } from '@core/auth/auth';
 import { authInterceptor } from '@core/interceptors/auth-interceptor';
 import { errorInterceptor } from '@core/interceptors/error-interceptor';
@@ -20,7 +25,12 @@ export const appConfig: ApplicationConfig = {
       // Restores the saved session, or clears it if it has expired.
       inject(Auth);
     }),
-    provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
+    provideRouter(
+      routes,
+      withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
+      // Keeps the browser history right when a guard stops the back button.
+      withRouterConfig({ canceledNavigationResolution: 'computed' }),
+    ),
     { provide: TitleStrategy, useExisting: PageTitle },
   ],
 };
