@@ -68,6 +68,15 @@ describe('data services', () => {
     expect((await approved).status).toBe('approved');
   });
 
+  it('should remove a user', () => {
+    const removed = vi.fn();
+    TestBed.inject(UserApi).remove(5).subscribe({ complete: removed });
+    http
+      .expectOne({ method: 'DELETE', url: `${API}/users/5` })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    expect(removed).toHaveBeenCalledOnce();
+  });
+
   it("should read the fan's reservations", async () => {
     const reservation = { id: 1, ticketNumber: 'EPL-1', userId: 3, matchId: 7, seats: ['A1'] };
     const result = firstValueFrom(TestBed.inject(ReservationApi).list());

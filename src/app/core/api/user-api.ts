@@ -18,4 +18,9 @@ export class UserApi {
   approve(id: number): Observable<User> {
     return this.http.post<User>(`${this.url}/${id}/approval`, null);
   }
+
+  /** Removes the account and frees its seats in upcoming matches. */
+  remove(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}`);
+  }
 }

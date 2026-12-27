@@ -18,6 +18,7 @@ import type { ReservationStore } from './reservations.ts';
 import { cancelReservation, createReservation } from './reservations.ts';
 import type { StadiumStore } from './stadiums.ts';
 import { createStadium } from './stadiums.ts';
+import { removeUser } from './users.ts';
 
 interface AppOptions {
   /** Path of the JSON file, or the data itself to keep it in memory. */
@@ -33,8 +34,15 @@ interface AppOptions {
 export function createApp({ data, jwtSecret, logger = false }: AppOptions): Application {
   const crud = jsonServer.router<Database>(data as Database);
   const db = () => crud.db.getState();
+  // Counts on after a removal, so a removed user's token or old tickets never fit a newer account.
+  let lastUserId = Math.max(
+    0,
+    ...db().users.map(({ id }) => id),
+    ...db().reservations.map(({ userId }) => userId),
+  );
   const users: UserStore = {
     all: () => db().users,
+    nextId: () => ++lastUserId,
     add: (user) => {
       db().users.push(user);
       crud.db.write();
@@ -42,6 +50,14 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
     update: (user) => {
       const list = db().users;
       list[list.findIndex(({ id }) => id === user.id)] = user;
+      crud.db.write();
+    },
+    remove: (id) => {
+      const list = db().users;
+      list.splice(
+        list.findIndex((user) => user.id === id),
+        1,
+      );
       crud.db.write();
     },
   };
@@ -102,7 +118,7 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
   app.post('/stadiums', signedIn, allow('manager'), createStadium(stadiums));
   app.put('/matches/:id', signedIn, allow('manager'), updateMatch(matches));
 
-  // Users: administrators read and approve all, everyone else reads only their own record.
+  // Users: administrators read, approve and remove all, everyone else reads only their own record.
   app.get('/users', signedIn, allow('administrator'), (_req, res) => {
     res.json(db().users.map(toPublicUser));
   });
@@ -117,6 +133,7 @@ export function createApp({ data, jwtSecret, logger = false }: AppOptions): Appl
     else notFound(res);
   });
   app.post('/users/:id/approval', signedIn, allow('administrator'), approveUser(users));
+  app.delete('/users/:id', signedIn, allow('administrator'), removeUser(users, reservations));
 
   // Reservations: fans read, create and cancel their own. Never open these to JSON Server's router.
   app.get('/reservations', signedIn, allow('fan'), (_req, res) => {

@@ -18,9 +18,12 @@ const GENDERS: readonly unknown[] = ['male', 'female'];
 /** The parts of the database that auth needs. */
 export interface UserStore {
   all(): StoredUser[];
+  /** An id that was never used before, not even by a removed user. */
+  nextId(): number;
   add(user: StoredUser): void;
   /** Replaces the user with the same id. */
   update(user: StoredUser): void;
+  remove(id: number): void;
 }
 
 /** Removes the password hash. Every user sent to a client must go through here. */
@@ -112,7 +115,7 @@ export function register(users: UserStore): RequestHandler {
 
     // Fields are copied one by one, so a client cannot set its own id or status.
     const user: StoredUser = {
-      id: Math.max(0, ...users.all().map(({ id }) => id)) + 1,
+      id: users.nextId(),
       username: text('username'),
       firstName: text('firstName'),
       lastName: text('lastName'),

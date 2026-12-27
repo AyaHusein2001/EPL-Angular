@@ -543,6 +543,74 @@ describe('API', () => {
     });
   });
 
+  describe('removing users', () => {
+    const remove = (token: string | undefined, id: number) =>
+      call('DELETE', `/users/${id}`, { token });
+    const seats = async (matchId: number) => (await call('GET', `/matches/${matchId}/seats`)).body;
+
+    it("frees a fan's seats in upcoming matches and keeps the rest", async () => {
+      assert.equal((await remove(await tokenFor('admin'), 3)).status, 204);
+      assert.deepEqual(
+        data.users.map(({ id }) => id),
+        [1, 2, 4],
+      );
+      assert.deepEqual(await seats(3), ['C6', 'C7']); // Only fan2's seats are left
+      assert.deepEqual(await seats(4), []);
+      // The finished match keeps its record, and fan2 loses nothing.
+      assert.deepEqual(
+        data.reservations.map(({ id }) => id),
+        [1, 4, 5],
+      );
+      const { status } = await call('POST', '/reservations', {
+        token: await tokenFor('fan2'),
+        body: { matchId: 4, seats: ['B7'] },
+      });
+      assert.equal(status, 201);
+    });
+
+    it('stops the token of the removed user at once, and their login', async () => {
+      const [admin, fan] = [await tokenFor('admin'), await tokenFor('fan1')];
+      assert.equal((await call('GET', '/reservations', { token: fan })).status, 200);
+      await remove(admin, 3);
+      assert.equal((await call('GET', '/reservations', { token: fan })).status, 401);
+      const body = { username: 'fan1', password: DEMO_PASSWORD };
+      assert.equal((await call('POST', '/auth/login', { body })).status, 401);
+    });
+
+    it('never gives the id of a removed user to somebody new', async () => {
+      const [admin, removed] = [await tokenFor('admin'), await tokenFor('fan2')];
+      await remove(admin, 4);
+      const { body } = await call('POST', '/auth/register', { body: NEW_USER });
+      assert.equal(body.id, 5);
+      await call('POST', `/users/${body.id}/approval`, { token: admin });
+      assert.equal((await call('GET', '/reservations', { token: removed })).status, 401);
+    });
+
+    it('rejects a pending user', async () => {
+      await call('POST', '/auth/register', { body: NEW_USER });
+      assert.equal((await remove(await tokenFor('admin'), 5)).status, 204);
+      assert.equal(data.users.length, 4);
+    });
+
+    it('refuses the own account and unknown users', async () => {
+      const admin = await tokenFor('admin');
+      const own = await remove(admin, 1);
+      assert.equal(own.status, 409);
+      assert.match(own.body.message, /your own account/);
+      assert.equal((await remove(admin, 99)).status, 404);
+      assert.equal(data.users.length, 4);
+    });
+
+    it('is only for administrators', async () => {
+      assert.equal((await remove(undefined, 4)).status, 401);
+      assert.equal((await remove(await tokenFor('fan1'), 4)).status, 403);
+      assert.equal((await remove(await tokenFor('fan1'), 3)).status, 403);
+      assert.equal((await remove(await tokenFor('manager'), 4)).status, 403);
+      assert.equal(data.users.length, 4);
+      assert.equal(data.reservations.length, 5);
+    });
+  });
+
   describe('access', () => {
     let tokens: Record<'admin' | 'manager' | 'fan1', string>;
     beforeEach(async () => {

@@ -44,17 +44,28 @@
                 <dd>{{ user.city }}</dd>
               </dl>
               <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
-              <button
-                matButton="filled"
-                type="button"
-                class="mt-4"
-                [attr.aria-label]="'Approve ' + user.firstName + ' ' + user.lastName"
-                [disabled]="approvingId() !== undefined"
-                disabledInteractive
-                (click)="approve(user)"
-              >
-                {{ approvingId() === user.id ? 'Approving…' : 'Approve' }}
-              </button>
+              <div class="mt-4 flex flex-wrap gap-2">
+                <button
+                  matButton="filled"
+                  type="button"
+                  [attr.aria-label]="'Approve ' + user.firstName + ' ' + user.lastName"
+                  [disabled]="isBusy()"
+                  disabledInteractive
+                  (click)="approve(user)"
+                >
+                  {{ approvingId() === user.id ? 'Approving…' : 'Approve' }}
+                </button>
+                <button
+                  matButton="outlined"
+                  type="button"
+                  [attr.aria-label]="'Remove ' + user.firstName + ' ' + user.lastName"
+                  [disabled]="isBusy()"
+                  disabledInteractive
+                  (click)="remove(user, heading)"
+                >
+                  {{ removingId() === user.id ? 'Removing…' : 'Remove' }}
+                </button>
+              </div>
             </mat-card-content>
           </mat-card>
         </li>
@@ -64,3 +75,87 @@
     </ul>
   }
 </section>
+
+@if (request.hasValue() && !request.isLoading()) {
+  <section aria-labelledby="all-users" class="mt-10">
+    <h2 #allHeading id="all-users" tabindex="-1" class="text-2xl font-bold">All users</h2>
+
+    <div role="search" aria-label="Filter users" class="mt-4 grid gap-x-4 sm:grid-cols-3">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mb-4">
+        <mat-label>Name, username or email</mat-label>
+        <input
+          #text
+          matInput
+          type="search"
+          autocomplete="off"
+          [value]="search()"
+          (input)="search.set(text.value)"
+        />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mb-4">
+        <mat-label>Role</mat-label>
+        <mat-select [value]="role()" (selectionChange)="role.set($event.value)">
+          <mat-option value="">All roles</mat-option>
+          @for (option of roles; track option) {
+            <mat-option [value]="option">{{ option | titlecase }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mb-4">
+        <mat-label>Status</mat-label>
+        <mat-select [value]="status()" (selectionChange)="status.set($event.value)">
+          <mat-option value="">All statuses</mat-option>
+          @for (option of statuses; track option) {
+            <mat-option [value]="option">{{ option | titlecase }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <p role="status">{{ found().length }} {{ found().length === 1 ? 'user' : 'users' }}</p>
+      <!-- disabledInteractive keeps keyboard focus on the button after it is used. -->
+      <button
+        matButton
+        type="button"
+        [disabled]="!isFiltered()"
+        disabledInteractive
+        (click)="clearFilters()"
+      >
+        Clear filters
+      </button>
+    </div>
+
+    <ul class="mt-2 divide-y divide-outline-variant">
+      @for (user of found(); track user.id) {
+        <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+          <div class="min-w-0">
+            <h3 class="font-medium wrap-anywhere">{{ user.firstName }} {{ user.lastName }}</h3>
+            <p class="wrap-anywhere">{{ user.username }}, {{ user.email }}</p>
+            <p class="text-on-surface-variant">{{ user.role | titlecase }}, {{ user.status }}</p>
+          </div>
+          @if (user.id === ownId()) {
+            <p class="text-on-surface-variant">Your account</p>
+          } @else {
+            <button
+              matButton="outlined"
+              type="button"
+              [attr.aria-label]="'Remove ' + user.firstName + ' ' + user.lastName"
+              [disabled]="isBusy()"
+              disabledInteractive
+              (click)="remove(user, allHeading)"
+            >
+              {{ removingId() === user.id ? 'Removing…' : 'Remove' }}
+            </button>
+          }
+        </li>
+      } @empty {
+        <li class="py-3 text-on-surface-variant">
+          No users fit these filters. Change or clear them to see more.
+        </li>
+      }
+    </ul>
+  </section>
+}
