@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, resource, TemplateRef } from '@angular/core';
+import { Component, computed, inject, input, resource, TemplateRef } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
@@ -7,7 +7,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { Auth } from '@core/auth/auth';
-import { idFromUrl } from '@shared/id-from-url';
+import { parseId } from '@shared/parse-id';
 import { matchPhase } from '@shared/models/match-schedule';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { MatchPhaseBadge } from '@shared/ui/match-phase-badge';
@@ -36,7 +36,9 @@ export class MatchPage {
   private readonly matchApi = inject(MatchApi);
   private readonly dialog = inject(MatDialog);
 
-  private readonly id = idFromUrl();
+  protected readonly id = input<number | undefined, string | undefined>(undefined, {
+    transform: parseId,
+  });
 
   // Some crests are dark, so they need a white background.
   protected readonly crestClass =

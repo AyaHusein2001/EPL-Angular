@@ -1,12 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, resource, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, input, resource, signal, viewChild } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { HasUnsavedChanges } from '@core/guards/unsaved-changes';
-import { idFromUrl } from '@shared/id-from-url';
+import { parseId } from '@shared/parse-id';
 import { matchPhase } from '@shared/models/match-schedule';
 import { MatchInput } from '@shared/models/match.model';
 import { matchChoices } from './match-choices';
@@ -24,7 +24,9 @@ export class EditMatch implements HasUnsavedChanges {
   private readonly loadChoices = matchChoices();
   private readonly form = viewChild(MatchForm);
 
-  protected readonly id = idFromUrl();
+  protected readonly id = input<number | undefined, string | undefined>(undefined, {
+    transform: parseId,
+  });
   protected readonly request = resource({
     params: () => this.id(),
     loader: async ({ params: id }) => {

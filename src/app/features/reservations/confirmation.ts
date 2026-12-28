@@ -1,12 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, resource } from '@angular/core';
+import { Component, computed, inject, input, resource } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
-import { idFromUrl } from '@shared/id-from-url';
+import { parseId } from '@shared/parse-id';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { MatchCrests } from '@shared/ui/match-crests';
 import { TicketPaper } from './ticket-paper';
@@ -21,7 +21,9 @@ export class Confirmation {
   private readonly reservationApi = inject(ReservationApi);
   private readonly matchApi = inject(MatchApi);
 
-  private readonly id = idFromUrl();
+  protected readonly id = input<number | undefined, string | undefined>(undefined, {
+    transform: parseId,
+  });
 
   protected readonly request = resource({
     params: () => this.id(),

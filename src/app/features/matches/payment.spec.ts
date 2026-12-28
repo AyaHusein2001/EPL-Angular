@@ -5,7 +5,7 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
@@ -52,10 +52,13 @@ describe('Payment', () => {
     showMessage.mockReset();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([
-          { path: 'matches/:id/payment', component: Payment },
-          { path: '**', children: [] },
-        ]),
+        provideRouter(
+          [
+            { path: 'matches/:id/payment', component: Payment },
+            { path: '**', children: [] },
+          ],
+          withComponentInputBinding(),
+        ),
         { provide: MatchApi, useValue: { get } },
         { provide: ReservationApi, useValue: { create } },
         { provide: MatSnackBar, useValue: { open: showMessage } },

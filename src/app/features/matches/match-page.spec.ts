@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
@@ -54,10 +54,13 @@ describe('MatchPage', () => {
     get.mockReturnValue(response);
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([
-          { path: 'matches/:id', component: MatchPage },
-          { path: '**', children: [] },
-        ]),
+        provideRouter(
+          [
+            { path: 'matches/:id', component: MatchPage },
+            { path: '**', children: [] },
+          ],
+          withComponentInputBinding(),
+        ),
         { provide: MatchApi, useValue: { get, reservedSeats } },
       ],
     });

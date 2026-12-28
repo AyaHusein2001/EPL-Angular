@@ -4,7 +4,7 @@ import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { LiveSeats, SeatUpdate } from '@core/api/live-seats';
@@ -62,10 +62,13 @@ describe('ReserveSeats', () => {
     watch.mockReset().mockReturnValue(live);
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([
-          { path: 'matches/:id/reserve', component: ReserveSeats },
-          { path: '**', children: [] },
-        ]),
+        provideRouter(
+          [
+            { path: 'matches/:id/reserve', component: ReserveSeats },
+            { path: '**', children: [] },
+          ],
+          withComponentInputBinding(),
+        ),
         { provide: MatchApi, useValue: { list: matches, reservedSeats } },
         { provide: ReservationApi, useValue: { list: reservations } },
         { provide: LiveSeats, useValue: { watch } },

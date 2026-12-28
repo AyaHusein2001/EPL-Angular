@@ -14,7 +14,7 @@ paths:
 - Components make no HTTP calls. Put them in a typed service that uses `API_URL`. No `any`.
 - Load page data with `resource` and `firstValueFrom` on the `core/api` services, and read `value()` only after `hasValue()`, because it throws after an error. `match-page.ts` is the example to follow.
 - Pages that load data need loading (`role="status"`), empty and error (`role="alert"`) states. "Try again" disappears while loading, so move focus to a heading with `tabindex="-1"`.
-- Read an id from the URL with `idFromUrl` from `@shared/id-from-url`. A bad id and a 404 show the same not-found message.
+- Read an id from the URL as an input: `protected readonly id = input<number | undefined, string | undefined>(undefined, { transform: parseId })`, with `parseId` from `@shared/parse-id`. The router binds it because of `withComponentInputBinding()`, so tests need it in their `provideRouter` too. A bad id and a 404 show the same not-found message.
 - Forms are signal forms (`form()`, `[formField]`, `[formRoot]` with a `submission` action). Put cross-field and shared rules in `@shared/validators/field-validators`. Return a server error from the action as `{ kind, fieldTree }`.
 - When saving, disable submit while the request runs and show the server's message for 400, 404 and 409.
 - Forms that can lose work implement `HasUnsavedChanges`, use `unsavedChangesGuard`, and handle `beforeunload`.

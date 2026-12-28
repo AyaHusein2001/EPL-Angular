@@ -6,7 +6,7 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
@@ -56,14 +56,17 @@ describe('EditMatch', () => {
     signInAs('manager');
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([
-          {
-            path: 'matches/:id/edit',
-            component: EditMatch,
-            canDeactivate: [unsavedChangesGuard],
-          },
-          { path: '**', children: [] },
-        ]),
+        provideRouter(
+          [
+            {
+              path: 'matches/:id/edit',
+              component: EditMatch,
+              canDeactivate: [unsavedChangesGuard],
+            },
+            { path: '**', children: [] },
+          ],
+          withComponentInputBinding(),
+        ),
         { provide: MatchApi, useValue: api },
         { provide: TeamApi, useValue: { list: () => of(TEAMS) } },
         { provide: StadiumApi, useValue: { list: () => of(STADIUMS) } },

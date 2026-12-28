@@ -8,6 +8,7 @@ import {
 import {
   provideRouter,
   TitleStrategy,
+  withComponentInputBinding,
   withInMemoryScrolling,
   withRouterConfig,
 } from '@angular/router';
@@ -27,6 +28,8 @@ export const appConfig: ApplicationConfig = {
     }),
     provideRouter(
       routes,
+      // Lets a page read the `:id` of its URL as an `input()`.
+      withComponentInputBinding(),
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
       withRouterConfig({
         // Keeps the browser history right when a guard stops the back button.

@@ -1,6 +1,11 @@
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, withRouterConfig } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+  withComponentInputBinding,
+  withRouterConfig,
+} from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, of } from 'rxjs';
 import { LiveSeats } from '@core/api/live-seats';
@@ -42,6 +47,7 @@ describe('ReserveDialog', () => {
             },
             { path: '**', children: [] },
           ],
+          withComponentInputBinding(),
           withRouterConfig({ paramsInheritanceStrategy: 'always' }),
         ),
         {

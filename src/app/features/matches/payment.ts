@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, computed, inject, input, resource, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   form,
@@ -19,7 +19,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
-import { idFromUrl } from '@shared/id-from-url';
+import { parseId } from '@shared/parse-id';
 import { matchPhase } from '@shared/models/match-schedule';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { MatchCrests } from '@shared/ui/match-crests';
@@ -54,7 +54,9 @@ export class Payment {
   private readonly route = inject(ActivatedRoute);
   private readonly snackBar = inject(MatSnackBar);
 
-  private readonly id = idFromUrl();
+  protected readonly id = input<number | undefined, string | undefined>(undefined, {
+    transform: parseId,
+  });
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected readonly request = resource({

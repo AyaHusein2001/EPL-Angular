@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, resource, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -10,7 +10,7 @@ import { EMPTY, firstValueFrom, switchMap } from 'rxjs';
 import { LiveSeats, SeatUpdate } from '@core/api/live-seats';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
-import { idFromUrl } from '@shared/id-from-url';
+import { parseId } from '@shared/parse-id';
 import { matchesOverlap, matchPhase } from '@shared/models/match-schedule';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { SeatMap } from '@shared/ui/seat-map';
@@ -30,7 +30,9 @@ export class ReserveSeats {
   private readonly route = inject(ActivatedRoute);
   private readonly snackBar = inject(MatSnackBar);
 
-  private readonly id = idFromUrl();
+  protected readonly id = input<number | undefined, string | undefined>(undefined, {
+    transform: parseId,
+  });
 
   protected readonly request = resource({
     params: () => this.id(),

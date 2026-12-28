@@ -1,4 +1,11 @@
-import { afterNextRender, Component, DestroyRef, inject, ViewContainerRef } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  ViewContainerRef,
+} from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -16,6 +23,8 @@ export class ReserveDialog {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewContainerRef = inject(ViewContainerRef);
+  /** The router binds the `:id` here. The dialog is not routed, so it is handed on below. */
+  protected readonly id = input<string>();
 
   constructor() {
     // Opened any earlier, while the router creates this component, it would stay empty at first
@@ -31,6 +40,8 @@ export class ReserveDialog {
       // Leaving the route closes it. Otherwise "back" would close it and also navigate below.
       closeOnNavigation: false,
     });
+    // Set before the dialog's first render, so it never shows "not found" for a moment.
+    dialog.componentRef?.setInput('id', this.id());
     let destroyed = false;
     this.destroyRef.onDestroy(() => {
       destroyed = true;
