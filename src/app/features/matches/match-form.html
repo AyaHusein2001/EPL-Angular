@@ -14,7 +14,7 @@
         </mat-option>
       }
     </mat-select>
-    <mat-error>Choose the home team.</mat-error>
+    <mat-error><app-field-error [field]="form.homeTeamId()" /></mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline">
@@ -26,13 +26,7 @@
         </mat-option>
       }
     </mat-select>
-    <mat-error>
-      @if (form.awayTeamId().getError('duplicate')) {
-        Choose a different team from the home team.
-      } @else {
-        Choose the away team.
-      }
-    </mat-error>
+    <mat-error><app-field-error [field]="form.awayTeamId()" /></mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline" class="sm:col-span-2">
@@ -45,7 +39,7 @@
     @if (stadiumLocked()) {
       <mat-hint>Seats are already reserved for this match, so the stadium cannot change.</mat-hint>
     }
-    <mat-error>Choose the stadium.</mat-error>
+    <mat-error><app-field-error [field]="form.stadiumId()" /></mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline">
@@ -60,13 +54,7 @@
     />
     <mat-datepicker-toggle matIconSuffix [for]="datePicker" />
     <mat-datepicker #datePicker />
-    <mat-error>
-      @if (form.date().getError('required')) {
-        Enter the full date.
-      } @else {
-        Enter today or a later date.
-      }
-    </mat-error>
+    <mat-error><app-field-error [field]="form.date()" /></mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline">
@@ -83,43 +71,25 @@
       <app-icon class="size-6" name="clock" />
     </button>
     <mat-hint>In Cairo time.</mat-hint>
-    <mat-error>
-      @if (form.time().getError('required')) {
-        Enter the full time.
-      } @else {
-        Enter a time in the future, in Cairo time.
-      }
-    </mat-error>
+    <mat-error><app-field-error [field]="form.time()" /></mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline" class="sm:col-span-2">
     <mat-label>Main referee</mat-label>
     <input matInput [formField]="form.mainReferee" autocomplete="off" />
-    <mat-error>Enter the main referee.</mat-error>
+    <mat-error><app-field-error [field]="form.mainReferee()" /></mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline">
     <mat-label>First linesman</mat-label>
     <input matInput [formField]="form.linesman1" autocomplete="off" />
-    <mat-error>
-      @if (form.linesman1().getError('duplicate')) {
-        This person is already the main referee.
-      } @else {
-        Enter the first linesman.
-      }
-    </mat-error>
+    <mat-error><app-field-error [field]="form.linesman1()" /></mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline">
     <mat-label>Second linesman</mat-label>
     <input matInput [formField]="form.linesman2" autocomplete="off" />
-    <mat-error>
-      @if (form.linesman2().getError('duplicate')) {
-        This person already has another role in the match.
-      } @else {
-        Enter the second linesman.
-      }
-    </mat-error>
+    <mat-error><app-field-error [field]="form.linesman2()" /></mat-error>
   </mat-form-field>
 
   <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->

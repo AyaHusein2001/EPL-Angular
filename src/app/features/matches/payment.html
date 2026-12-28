@@ -58,7 +58,7 @@
         <mat-form-field appearance="outline">
           <mat-label>Test card number</mat-label>
           <input matInput [formField]="form.cardNumber" inputmode="numeric" autocomplete="off" />
-          <mat-error>Enter a card number of 16 digits.</mat-error>
+          <mat-error><app-field-error [field]="form.cardNumber()" /></mat-error>
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>PIN</mat-label>
@@ -69,7 +69,7 @@
             inputmode="numeric"
             autocomplete="off"
           />
-          <mat-error>Enter a PIN of 4 digits.</mat-error>
+          <mat-error><app-field-error [field]="form.pin()" /></mat-error>
         </mat-form-field>
 
         <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->

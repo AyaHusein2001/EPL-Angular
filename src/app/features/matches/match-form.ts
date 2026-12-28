@@ -16,15 +16,17 @@ import {
   differentName,
   futureCairoTimeOn,
   notBefore,
-  notBlank,
+  requiredText,
 } from '@shared/validators/field-validators';
 import { Icon } from '@shared/ui/icon';
 import { TeamCrest } from '@shared/ui/team-crest';
+import { FieldError } from '@shared/ui/field-error';
 
 /** The fields of a match. The page around it loads the choices and saves the result. */
 @Component({
   selector: 'app-match-form',
   imports: [
+    FieldError,
     Icon,
     TeamCrest,
     MatButton,
@@ -72,21 +74,29 @@ export class MatchForm implements OnInit {
   protected readonly form = form(
     this.model,
     (path) => {
-      chosen(path.homeTeamId);
-      chosen(path.awayTeamId);
-      differentChoice(path.awayTeamId, path.homeTeamId);
+      chosen(path.homeTeamId, 'Choose the home team.');
+      chosen(path.awayTeamId, 'Choose the away team.');
+      differentChoice(
+        path.awayTeamId,
+        path.homeTeamId,
+        'Choose a different team from the home team.',
+      );
       disabled(path.stadiumId, () => this.stadiumLocked());
-      chosen(path.stadiumId);
-      required(path.date);
-      notBefore(path.date, this.today);
-      required(path.time);
-      futureCairoTimeOn(path.time, path.date);
-      for (const referee of [path.mainReferee, path.linesman1, path.linesman2]) {
-        required(referee);
-        notBlank(referee);
-      }
-      differentName(path.linesman1, path.mainReferee);
-      differentName(path.linesman2, path.mainReferee, path.linesman1);
+      chosen(path.stadiumId, 'Choose the stadium.');
+      required(path.date, { message: 'Enter the full date.' });
+      notBefore(path.date, this.today, 'Enter today or a later date.');
+      required(path.time, { message: 'Enter the full time.' });
+      futureCairoTimeOn(path.time, path.date, 'Enter a time in the future, in Cairo time.');
+      requiredText(path.mainReferee, 'Enter the main referee.');
+      requiredText(path.linesman1, 'Enter the first linesman.');
+      requiredText(path.linesman2, 'Enter the second linesman.');
+      differentName(path.linesman1, 'This person is already the main referee.', path.mainReferee);
+      differentName(
+        path.linesman2,
+        'This person already has another role in the match.',
+        path.mainReferee,
+        path.linesman1,
+      );
     },
     {
       name: 'match',

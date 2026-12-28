@@ -8,33 +8,27 @@
   <mat-form-field appearance="outline" class="sm:col-span-2">
     <mat-label>Name</mat-label>
     <input matInput [formField]="form.name" autocomplete="off" />
-    <mat-error>
-      @if (form.name().getError('taken')) {
-        A stadium with this name already exists.
-      } @else {
-        Enter the name of the stadium.
-      }
-    </mat-error>
+    <mat-error><app-field-error [field]="form.name()" /></mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline" class="sm:col-span-2">
     <mat-label>City</mat-label>
     <input matInput [formField]="form.city" autocomplete="off" />
-    <mat-error>Enter the city.</mat-error>
+    <mat-error><app-field-error [field]="form.city()" /></mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline">
     <mat-label>Rows</mat-label>
     <input matInput type="number" inputmode="numeric" [formField]="form.rows" />
     <mat-hint>From 1 to {{ maxRows }}</mat-hint>
-    <mat-error>Enter a whole number from 1 to {{ maxRows }}.</mat-error>
+    <mat-error><app-field-error [field]="form.rows()" /></mat-error>
   </mat-form-field>
 
   <mat-form-field appearance="outline">
     <mat-label>Seats per row</mat-label>
     <input matInput type="number" inputmode="numeric" [formField]="form.seatsPerRow" />
     <mat-hint>From 1 to {{ maxSeatsPerRow }}</mat-hint>
-    <mat-error>Enter a whole number from 1 to {{ maxSeatsPerRow }}.</mat-error>
+    <mat-error><app-field-error [field]="form.seatsPerRow()" /></mat-error>
   </mat-form-field>
 
   <div class="mb-4 rounded-lg bg-surface-container p-4 text-on-surface sm:col-span-2">

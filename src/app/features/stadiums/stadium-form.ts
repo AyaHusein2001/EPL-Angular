@@ -1,23 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, output, signal } from '@angular/core';
-import {
-  form,
-  FormField,
-  FormRoot,
-  max,
-  min,
-  required,
-  TreeValidationResult,
-} from '@angular/forms/signals';
+import { form, FormField, FormRoot, max, min, TreeValidationResult } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
 import { StadiumApi } from '@core/api/stadium-api';
 import { Stadium } from '@shared/models/stadium.model';
-import { countUpTo, notBlank } from '@shared/validators/field-validators';
+import { countUpTo, requiredText } from '@shared/validators/field-validators';
 import { isCountUpTo, MAX_ROWS, MAX_SEATS_PER_ROW } from '@shared/validators/stadium-rules';
 import { LoungePreview } from './lounge-preview';
+import { FieldError } from '@shared/ui/field-error';
 
 const EMPTY = {
   name: '',
@@ -28,7 +21,15 @@ const EMPTY = {
 
 @Component({
   selector: 'app-stadium-form',
-  imports: [FormField, FormRoot, LoungePreview, MatButton, MatFormFieldModule, MatInput],
+  imports: [
+    FieldError,
+    FormField,
+    FormRoot,
+    LoungePreview,
+    MatButton,
+    MatFormFieldModule,
+    MatInput,
+  ],
   templateUrl: './stadium-form.html',
 })
 export class StadiumForm {
@@ -44,16 +45,16 @@ export class StadiumForm {
   protected readonly form = form(
     this.model,
     (path) => {
-      required(path.name);
-      notBlank(path.name);
-      required(path.city);
-      notBlank(path.city);
-      countUpTo(path.rows, MAX_ROWS);
-      min(path.rows, 1);
-      max(path.rows, MAX_ROWS);
-      countUpTo(path.seatsPerRow, MAX_SEATS_PER_ROW);
-      min(path.seatsPerRow, 1);
-      max(path.seatsPerRow, MAX_SEATS_PER_ROW);
+      requiredText(path.name, 'Enter the name of the stadium.');
+      requiredText(path.city, 'Enter the city.');
+      const rowsMessage = `Enter a whole number from 1 to ${MAX_ROWS}.`;
+      countUpTo(path.rows, MAX_ROWS, rowsMessage);
+      min(path.rows, 1, { message: rowsMessage });
+      max(path.rows, MAX_ROWS, { message: rowsMessage });
+      const seatsMessage = `Enter a whole number from 1 to ${MAX_SEATS_PER_ROW}.`;
+      countUpTo(path.seatsPerRow, MAX_SEATS_PER_ROW, seatsMessage);
+      min(path.seatsPerRow, 1, { message: seatsMessage });
+      max(path.seatsPerRow, MAX_SEATS_PER_ROW, { message: seatsMessage });
     },
     {
       name: 'stadium',
@@ -92,7 +93,13 @@ export class StadiumForm {
       const { status, error } = e as HttpErrorResponse;
       if (status === 409) {
         this.form.name().focusBoundControl();
-        return [{ kind: 'taken', fieldTree: this.form.name }];
+        return [
+          {
+            kind: 'taken',
+            message: 'A stadium with this name already exists.',
+            fieldTree: this.form.name,
+          },
+        ];
       }
       if (status === 400) {
         this.error.set(error?.message ?? 'Please check the details and try again.');

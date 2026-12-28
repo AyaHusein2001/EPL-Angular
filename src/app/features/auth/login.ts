@@ -11,10 +11,12 @@ import { entryUrl } from '@core/auth/entry-url';
 import { SessionUser } from '@core/auth/session';
 import { Icon } from '@shared/ui/icon';
 import { AuthFrame } from './auth-frame';
+import { FieldError } from '@shared/ui/field-error';
 
 @Component({
   selector: 'app-login',
   imports: [
+    FieldError,
     Icon,
     AuthFrame,
     MatButton,
@@ -36,8 +38,8 @@ export class Login {
   protected readonly form = form(
     this.model,
     (path) => {
-      required(path.username);
-      required(path.password);
+      required(path.username, { message: 'Enter your username.' });
+      required(path.password, { message: 'Enter your password.' });
     },
     {
       submission: {

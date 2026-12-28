@@ -23,16 +23,18 @@ import { Gender, ProfileInput, User } from '@shared/models/user.model';
 import { provideIsoDates, yesterday } from '@shared/dates/iso-dates';
 import { GOVERNORATES } from '@shared/validators/account-rules';
 import {
-  notBlank,
+  requiredText,
   pastBirthDate,
   sameAs,
   strongPassword,
 } from '@shared/validators/field-validators';
 import { ProfilePhoto } from './profile-photo';
+import { FieldError } from '@shared/ui/field-error';
 
 @Component({
   selector: 'app-profile',
   imports: [
+    FieldError,
     FormField,
     FormRoot,
     MatButton,
@@ -63,21 +65,26 @@ export class Profile implements HasUnsavedChanges {
   protected readonly form = form(
     this.model,
     (path) => {
-      for (const text of [path.firstName, path.lastName]) {
-        required(text);
-        notBlank(text);
-      }
-      required(path.birthDate);
-      pastBirthDate(path.birthDate);
-      required(path.gender);
-      required(path.city);
+      requiredText(path.firstName, 'Enter your first name.');
+      requiredText(path.lastName, 'Enter your last name.');
+      required(path.birthDate, { message: 'Enter your full birth date.' });
+      pastBirthDate(path.birthDate, 'Enter a birth date in the past.');
+      required(path.gender, { message: 'Choose your gender.' });
+      required(path.city, { message: 'Choose your city.' });
       // Disabled fields are not validated, so these count only while the password is changed.
       for (const password of [path.currentPassword, path.newPassword, path.confirmPassword]) {
         disabled(password, () => !this.changingPassword());
-        required(password);
       }
-      strongPassword(path.newPassword);
-      sameAs(path.confirmPassword, path.newPassword);
+      required(path.currentPassword, { message: 'Enter your current password.' });
+      required(path.newPassword, {
+        message: 'Use 8 or more characters, with a small letter, a capital and a number.',
+      });
+      strongPassword(
+        path.newPassword,
+        'Use 8 or more characters, with a small letter, a capital and a number.',
+      );
+      required(path.confirmPassword, { message: 'Enter the new password again.' });
+      sameAs(path.confirmPassword, path.newPassword, 'The passwords do not match.');
     },
     {
       name: 'profile',
@@ -181,7 +188,13 @@ export class Profile implements HasUnsavedChanges {
     if (status !== 400) return undefined;
     if (error?.field === 'currentPassword') {
       this.form.currentPassword().focusBoundControl();
-      return [{ kind: 'wrong', fieldTree: this.form.currentPassword }];
+      return [
+        {
+          kind: 'wrong',
+          message: 'This is not your current password.',
+          fieldTree: this.form.currentPassword,
+        },
+      ];
     }
     this.error.set(error?.message ?? 'Please check your details and try again.');
     return undefined;

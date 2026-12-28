@@ -20,7 +20,7 @@
           autocapitalize="none"
           spellcheck="false"
         />
-        <mat-error>Enter your username.</mat-error>
+        <mat-error><app-field-error [field]="form.username()" /></mat-error>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
@@ -31,7 +31,7 @@
           [formField]="form.password"
           autocomplete="current-password"
         />
-        <mat-error>Enter your password.</mat-error>
+        <mat-error><app-field-error [field]="form.password()" /></mat-error>
       </mat-form-field>
 
       <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->

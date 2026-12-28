@@ -24,6 +24,7 @@ import { matchPhase } from '@shared/models/match-schedule';
 import { CairoDate } from '@shared/pipes/cairo-date';
 import { MatchCrests } from '@shared/ui/match-crests';
 import { seatsFromUrl, seatsToUrl } from './seats-in-url';
+import { FieldError } from '@shared/ui/field-error';
 
 const CARD_NUMBER = /^\s*\d{4}([ -]?\d{4}){3}\s*$/;
 const PIN = /^\d{4}$/;
@@ -35,6 +36,7 @@ const PIN = /^\d{4}$/;
 @Component({
   selector: 'app-payment',
   imports: [
+    FieldError,
     MatchCrests,
     CairoDate,
     FormField,
@@ -86,12 +88,14 @@ export class Payment {
   protected readonly form = form(
     this.model,
     (path) => {
-      required(path.cardNumber);
-      pattern(path.cardNumber, CARD_NUMBER);
-      maxLength(path.cardNumber, 25);
-      required(path.pin);
-      pattern(path.pin, PIN);
-      maxLength(path.pin, 4);
+      const cardMessage = 'Enter a card number of 16 digits.';
+      const pinMessage = 'Enter a PIN of 4 digits.';
+      required(path.cardNumber, { message: cardMessage });
+      pattern(path.cardNumber, CARD_NUMBER, { message: cardMessage });
+      maxLength(path.cardNumber, 25, { message: cardMessage });
+      required(path.pin, { message: pinMessage });
+      pattern(path.pin, PIN, { message: pinMessage });
+      maxLength(path.pin, 4, { message: pinMessage });
     },
     {
       name: 'payment',

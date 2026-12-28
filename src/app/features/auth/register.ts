@@ -13,7 +13,7 @@ import { provideIsoDates, yesterday } from '@shared/dates/iso-dates';
 import { GOVERNORATES } from '@shared/validators/account-rules';
 import {
   emailFormat,
-  notBlank,
+  requiredText,
   pastBirthDate,
   sameAs,
   strongPassword,
@@ -21,10 +21,12 @@ import {
 import { Icon } from '@shared/ui/icon';
 import { AuthFrame } from './auth-frame';
 import { RegistrationApi } from './registration-api';
+import { FieldError } from '@shared/ui/field-error';
 
 @Component({
   selector: 'app-register',
   imports: [
+    FieldError,
     Icon,
     AuthFrame,
     MatButton,
@@ -65,20 +67,25 @@ export class Register {
   protected readonly form = form(
     this.model,
     (path) => {
-      for (const text of [path.username, path.email, path.firstName, path.lastName]) {
-        required(text);
-        notBlank(text);
-      }
-      emailFormat(path.email);
-      required(path.password);
-      strongPassword(path.password);
-      required(path.confirmPassword);
-      sameAs(path.confirmPassword, path.password);
-      required(path.birthDate);
-      pastBirthDate(path.birthDate);
-      required(path.gender);
-      required(path.city);
-      required(path.role);
+      requiredText(path.username, 'Enter a username.');
+      requiredText(path.email, 'Enter your email.');
+      emailFormat(path.email, 'Enter an email like name@example.com.');
+      requiredText(path.firstName, 'Enter your first name.');
+      requiredText(path.lastName, 'Enter your last name.');
+      required(path.password, {
+        message: 'Use 8 or more characters, with a small letter, a capital and a number.',
+      });
+      strongPassword(
+        path.password,
+        'Use 8 or more characters, with a small letter, a capital and a number.',
+      );
+      required(path.confirmPassword, { message: 'Enter your password again.' });
+      sameAs(path.confirmPassword, path.password, 'The passwords do not match.');
+      required(path.birthDate, { message: 'Enter your full birth date.' });
+      pastBirthDate(path.birthDate, 'Enter a birth date in the past.');
+      required(path.gender, { message: 'Choose your gender.' });
+      required(path.city, { message: 'Choose your city.' });
+      required(path.role, { message: 'Choose fan or manager.' });
     },
     {
       name: 'register',
@@ -115,7 +122,13 @@ export class Register {
   private refusal({ status, error }: HttpErrorResponse): TreeValidationResult {
     if (status === 409) {
       this.form.username().focusBoundControl();
-      return [{ kind: 'taken', fieldTree: this.form.username }];
+      return [
+        {
+          kind: 'taken',
+          message: 'This username is already in use.',
+          fieldTree: this.form.username,
+        },
+      ];
     }
     if (status === 400) {
       this.error.set(error?.message ?? 'Please check your details and try again.');

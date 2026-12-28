@@ -36,34 +36,20 @@
             autocapitalize="none"
             spellcheck="false"
           />
-          <mat-error>
-            @if (form.username().getError('taken')) {
-              This username is already in use.
-            } @else {
-              Enter a username.
-            }
-          </mat-error>
+          <mat-error><app-field-error [field]="form.username()" /></mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
           <mat-label>Email</mat-label>
           <input matInput type="email" [formField]="form.email" autocomplete="email" />
-          <mat-error>
-            @if (form.email().getError('required')) {
-              Enter your email.
-            } @else {
-              Enter an email like name&#64;example.com.
-            }
-          </mat-error>
+          <mat-error><app-field-error [field]="form.email()" /></mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Password</mat-label>
           <input matInput type="password" [formField]="form.password" autocomplete="new-password" />
           <mat-hint>8 or more characters, with a small letter, a capital and a number.</mat-hint>
-          <mat-error>
-            Use 8 or more characters, with a small letter, a capital and a number.
-          </mat-error>
+          <mat-error><app-field-error [field]="form.password()" /></mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
@@ -74,25 +60,19 @@
             [formField]="form.confirmPassword"
             autocomplete="new-password"
           />
-          <mat-error>
-            @if (form.confirmPassword().getError('required')) {
-              Enter your password again.
-            } @else {
-              The passwords do not match.
-            }
-          </mat-error>
+          <mat-error><app-field-error [field]="form.confirmPassword()" /></mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
           <mat-label>First name</mat-label>
           <input matInput [formField]="form.firstName" autocomplete="given-name" />
-          <mat-error>Enter your first name.</mat-error>
+          <mat-error><app-field-error [field]="form.firstName()" /></mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
           <mat-label>Last name</mat-label>
           <input matInput [formField]="form.lastName" autocomplete="family-name" />
-          <mat-error>Enter your last name.</mat-error>
+          <mat-error><app-field-error [field]="form.lastName()" /></mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
@@ -108,13 +88,7 @@
           <mat-datepicker-toggle matIconSuffix [for]="birthDayPicker" />
           <!-- Starts with the years, because a birthday is many months back. -->
           <mat-datepicker #birthDayPicker startView="multi-year" />
-          <mat-error>
-            @if (form.birthDate().getError('required')) {
-              Enter your full birth date.
-            } @else {
-              Enter a birth date in the past.
-            }
-          </mat-error>
+          <mat-error><app-field-error [field]="form.birthDate()" /></mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
@@ -123,7 +97,7 @@
             <mat-option value="female">Female</mat-option>
             <mat-option value="male">Male</mat-option>
           </mat-select>
-          <mat-error>Choose your gender.</mat-error>
+          <mat-error><app-field-error [field]="form.gender()" /></mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
@@ -133,7 +107,7 @@
               <mat-option [value]="governorate">{{ governorate }}</mat-option>
             }
           </mat-select>
-          <mat-error>Choose your city.</mat-error>
+          <mat-error><app-field-error [field]="form.city()" /></mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
@@ -148,7 +122,7 @@
             <mat-option value="manager">Manager</mat-option>
           </mat-select>
           <mat-hint>Fans reserve seats. Managers run matches and stadiums.</mat-hint>
-          <mat-error>Choose fan or manager.</mat-error>
+          <mat-error><app-field-error [field]="form.role()" /></mat-error>
         </mat-form-field>
 
         <button
