@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { pending, rejected } from '@shared/testing/pending';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
@@ -9,7 +10,6 @@ import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
-import { Observable, of, Subject, throwError } from 'rxjs';
 import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
 import { User } from '@shared/models/user.model';
@@ -48,7 +48,7 @@ describe('Users', () => {
   let page: HTMLElement;
 
   async function open(
-    response: Observable<User[]> = of([APPROVED, NOUR, OMAR]),
+    response: Promise<User[]> = Promise.resolve([APPROVED, NOUR, OMAR]),
     pendingOnly = true,
   ): Promise<void> {
     TestBed.overrideProvider(ActivatedRoute, {
@@ -68,8 +68,8 @@ describe('Users', () => {
 
   beforeEach(() => {
     list.mockReset();
-    approve.mockReset().mockReturnValue(of({ ...NOUR, status: 'approved' }));
-    remove.mockReset().mockReturnValue(of(undefined));
+    approve.mockReset().mockResolvedValue({ ...NOUR, status: 'approved' });
+    remove.mockReset().mockResolvedValue(undefined);
     showMessage.mockReset();
     TestBed.configureTestingModule({
       providers: [
@@ -103,7 +103,7 @@ describe('Users', () => {
   });
 
   it('should approve one user at a time, then take them off the list', async () => {
-    const response = new Subject<User>();
+    const response = pending<User>();
     approve.mockReturnValue(response);
     await open();
     const [first, second] = await buttons();
@@ -114,8 +114,7 @@ describe('Users', () => {
     page.querySelectorAll<HTMLElement>('li button').forEach((button) => button.click());
     expect(approve).toHaveBeenCalledExactlyOnceWith(5);
 
-    response.next({ ...NOUR, status: 'approved' });
-    response.complete();
+    response.resolve({ ...NOUR, status: 'approved' });
     await fixture.whenStable();
     expect(names()).toEqual(['Omar Samy']);
     expect(showMessage.mock.calls[0][0]).toBe('Nour Samy can now log in as a manager.');
@@ -124,9 +123,9 @@ describe('Users', () => {
   });
 
   it('should say when the account no longer exists, and refresh the list', async () => {
-    approve.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    approve.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
     await open();
-    list.mockReturnValue(of([OMAR]));
+    list.mockResolvedValue([OMAR]);
     await (await buttons())[0].click();
     expect(alert()).toBe('The account of Nour Samy no longer exists.');
     expect(names()).toEqual(['Omar Samy']);
@@ -134,7 +133,7 @@ describe('Users', () => {
   });
 
   it('should keep the list and allow another try after a connection error', async () => {
-    approve.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    approve.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     await open();
     await (await buttons())[0].click();
     expect(names()).toEqual(['Nour Samy', 'Omar Samy']);
@@ -142,27 +141,26 @@ describe('Users', () => {
   });
 
   it('should show loading, then that nobody is waiting', async () => {
-    const response = new Subject<User[]>();
+    const response = pending<User[]>();
     await open(response);
     expect(page.querySelector('[role=status]')?.textContent).toContain('Loading users');
-    response.next([APPROVED]);
-    response.complete();
+    response.resolve([APPROVED]);
     await fixture.whenStable();
     expect(page.textContent).toContain('Nobody is waiting for approval.');
   });
 
   it('should show an error if loading fails, and load again on request', async () => {
-    await open(throwError(() => new HttpErrorResponse({ status: 500 })));
+    await open(rejected(new HttpErrorResponse({ status: 500 })));
     await fixture.whenStable();
     expect(page.textContent).toContain('The users could not be loaded.');
     expect(page.textContent).not.toContain('Nobody is waiting');
-    list.mockReturnValue(of([NOUR]));
+    list.mockResolvedValue([NOUR]);
     await (await buttons())[0].click();
     expect(names()).toEqual(['Nour Samy']);
   });
 
   it('should reject a pending user after confirmation', async () => {
-    await open(of([APPROVED, NOUR]));
+    await open(Promise.resolve([APPROVED, NOUR]));
     await fixture.whenStable();
     await (await buttons('Remove'))[0].click();
     const root = TestbedHarnessEnvironment.documentRootLoader(fixture);
@@ -193,7 +191,7 @@ describe('Users', () => {
       await fixture.whenStable();
     }
     beforeEach(async () => {
-      await open(of(USERS), false);
+      await open(Promise.resolve(USERS), false);
       root = TestbedHarnessEnvironment.documentRootLoader(fixture);
       await fixture.whenStable();
     });
@@ -254,7 +252,7 @@ describe('Users', () => {
     });
 
     it('should block other actions while removing', async () => {
-      remove.mockReturnValue(new Subject<void>());
+      remove.mockReturnValue(pending<void>());
       await (await removeButton('Salma Samy')).click();
       await answer('Remove account');
       expect(await (await removeButton('Salma Samy')).getText()).toBe('Removing…');
@@ -268,10 +266,8 @@ describe('Users', () => {
       [404, 'The account of Salma Samy no longer exists.'],
       [409, 'Refused.'],
     ])('should show a %i from the server and refresh the list', async (status, expected) => {
-      remove.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status, error: { message: 'Refused.' } })),
-      );
-      list.mockReturnValue(of([ADMIN]));
+      remove.mockRejectedValue(new HttpErrorResponse({ status, error: { message: 'Refused.' } }));
+      list.mockResolvedValue([ADMIN]);
       await (await removeButton('Salma Samy')).click();
       await answer('Remove account');
       expect(alert()).toBe(expected);

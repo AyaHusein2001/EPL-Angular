@@ -1,5 +1,4 @@
 import { inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { StadiumApi } from '@core/api/stadium-api';
 import { TeamApi } from '@core/api/team-api';
 import { Stadium } from '@shared/models/stadium.model';
@@ -15,10 +14,7 @@ export function matchChoices(): () => Promise<MatchChoices> {
   const teamApi = inject(TeamApi);
   const stadiumApi = inject(StadiumApi);
   return async () => {
-    const [teams, stadiums] = await Promise.all([
-      firstValueFrom(teamApi.list()),
-      firstValueFrom(stadiumApi.list()),
-    ]);
+    const [teams, stadiums] = await Promise.all([teamApi.list(), stadiumApi.list()]);
     return { teams: byName(teams), stadiums: byName(stadiums) };
   };
 }

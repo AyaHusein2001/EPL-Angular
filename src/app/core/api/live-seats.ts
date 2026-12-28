@@ -4,6 +4,7 @@ import {
   distinctUntilChanged,
   EMPTY,
   exhaustMap,
+  from,
   fromEvent,
   map,
   Observable,
@@ -51,7 +52,7 @@ export class LiveSeats {
   }
 
   private read(matchId: number): Observable<SeatUpdate> {
-    return this.matchApi.reservedSeats(matchId, { background: true }).pipe(
+    return from(this.matchApi.reservedSeats(matchId, { background: true })).pipe(
       timeout(TIMEOUT_MS),
       catchError(() => of(undefined)),
     );

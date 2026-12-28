@@ -6,7 +6,7 @@ import { MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
-import { EMPTY, firstValueFrom, switchMap } from 'rxjs';
+import { EMPTY, switchMap } from 'rxjs';
 import { LiveSeats, SeatUpdate } from '@core/api/live-seats';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
@@ -40,9 +40,9 @@ export class ReserveSeats {
     loader: async ({ params: id }) => {
       const [matches, reservations, reservedSeats] = await Promise.all([
         // All of them, to find when the fan's other matches are.
-        firstValueFrom(this.matchApi.list()),
-        firstValueFrom(this.reservationApi.list()),
-        firstValueFrom(this.matchApi.reservedSeats(id)),
+        this.matchApi.list(),
+        this.reservationApi.list(),
+        this.matchApi.reservedSeats(id),
       ]);
       return { matches, reservations, reservedSeats };
     },

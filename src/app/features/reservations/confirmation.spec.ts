@@ -1,10 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { pending, rejected } from '@shared/testing/pending';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { MatchDetails } from '@shared/models/match.model';
@@ -39,8 +39,8 @@ describe('Confirmation', () => {
   let page: HTMLElement;
 
   beforeEach(() => {
-    getMatch.mockReset().mockReturnValue(of(MATCH));
-    getReservation.mockReset().mockReturnValue(of(RESERVATION));
+    getMatch.mockReset().mockResolvedValue(MATCH);
+    getReservation.mockReset().mockResolvedValue(RESERVATION);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -59,7 +59,7 @@ describe('Confirmation', () => {
   }
   const stable = () => harness.fixture.whenStable();
   const heading = () => page.querySelector('h1')!.textContent;
-  const failWith = (status: number) => throwError(() => new HttpErrorResponse({ status }));
+  const failWith = (status: number) => rejected(new HttpErrorResponse({ status }));
 
   it('should show the ticket number, the match and the seats', async () => {
     await open();
@@ -80,13 +80,12 @@ describe('Confirmation', () => {
   });
 
   it('should not confirm anything before the reservation arrives', async () => {
-    const response = new Subject<Reservation>();
+    const response = pending<Reservation>();
     getReservation.mockReturnValue(response);
     await open();
     expect(page.querySelector('[role=status]')?.textContent).toContain('Loading reservation');
     expect(heading()).toBe('Your reservation');
-    response.next(RESERVATION);
-    response.complete();
+    response.resolve(RESERVATION);
     await stable();
     expect(heading()).toBe('Reservation confirmed');
   });
@@ -111,7 +110,7 @@ describe('Confirmation', () => {
     await open();
     await stable();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
-    getMatch.mockReturnValue(of(MATCH));
+    getMatch.mockResolvedValue(MATCH);
     const loader = TestbedHarnessEnvironment.loader(harness.fixture);
     await (await loader.getHarness(MatButtonHarness.with({ text: 'Try again' }))).click();
     await stable();

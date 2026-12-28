@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { pending } from '@shared/testing/pending';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -7,7 +8,6 @@ import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { StadiumApi } from '@core/api/stadium-api';
 import { TeamApi } from '@core/api/team-api';
@@ -51,7 +51,7 @@ describe('NewMatch', () => {
         provideRouter([{ path: '**', children: [] }]),
         { provide: MatchApi, useValue: { create } },
         { provide: TeamApi, useValue: { list: teams } },
-        { provide: StadiumApi, useValue: { list: () => of(STADIUMS) } },
+        { provide: StadiumApi, useValue: { list: () => Promise.resolve(STADIUMS) } },
       ],
     });
     router = TestBed.inject(Router);
@@ -83,12 +83,12 @@ describe('NewMatch', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-01T18:00:00Z') });
     create.mockReset();
-    teams.mockReset().mockReturnValue(of(TEAMS));
+    teams.mockReset().mockResolvedValue(TEAMS);
   });
   afterEach(() => vi.useRealTimers());
 
   it('should create the match in Cairo time and open it', async () => {
-    const response = new Subject<Match>();
+    const response = pending<Match>();
     create.mockReturnValue(response);
     await open();
     await fillIn();
@@ -99,8 +99,7 @@ describe('NewMatch', () => {
     await click('Saving…');
     expect(create).toHaveBeenCalledTimes(1);
 
-    response.next({ ...MATCH, id: 13 } as Match);
-    response.complete();
+    response.resolve({ ...MATCH, id: 13 } as Match);
     await vi.waitFor(() => expect(router.url).toBe('/matches/13'));
   });
 
@@ -172,8 +171,8 @@ describe('NewMatch', () => {
   });
 
   it('should show why the API refused the match and allow another try', async () => {
-    create.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Too late.' } })),
+    create.mockRejectedValue(
+      new HttpErrorResponse({ status: 400, error: { message: 'Too late.' } }),
     );
     await open();
     await fillIn();
@@ -184,11 +183,11 @@ describe('NewMatch', () => {
   });
 
   it('should show an error if the choices cannot be loaded, and load them again', async () => {
-    teams.mockReturnValue(throwError(() => new Error('offline')));
+    teams.mockRejectedValue(new Error('offline'));
     await open();
     await fixture.whenStable();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
-    teams.mockReturnValue(of(TEAMS));
+    teams.mockResolvedValue(TEAMS);
     await click('Try again');
     expect(await loader.getAllHarnesses(MatSelectHarness)).toHaveLength(3);
   });

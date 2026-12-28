@@ -4,7 +4,6 @@ import { form, FormField, FormRoot, max, min, TreeValidationResult } from '@angu
 import { MatButton } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
-import { firstValueFrom } from 'rxjs';
 import { StadiumApi } from '@core/api/stadium-api';
 import { Stadium } from '@shared/models/stadium.model';
 import { countUpTo, requiredText } from '@shared/validators/field-validators';
@@ -79,15 +78,13 @@ export class StadiumForm {
     const { name, city, rows, seatsPerRow } = this.model();
     let stadium: Stadium;
     try {
-      stadium = await firstValueFrom(
+      stadium = await this.stadiumApi.create({
         // The rules refuse empty numbers, so they are set here.
-        this.stadiumApi.create({
-          name: name.trim(),
-          city: city.trim(),
-          rows: rows!,
-          seatsPerRow: seatsPerRow!,
-        }),
-      );
+        name: name.trim(),
+        city: city.trim(),
+        rows: rows!,
+        seatsPerRow: seatsPerRow!,
+      });
     } catch (e) {
       // Other errors, such as no connection, are shown by the error interceptor.
       const { status, error } = e as HttpErrorResponse;

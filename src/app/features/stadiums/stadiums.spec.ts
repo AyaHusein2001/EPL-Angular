@@ -1,11 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { pending, rejected } from '@shared/testing/pending';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
-import { Observable, of, Subject, throwError } from 'rxjs';
 import { StadiumApi } from '@core/api/stadium-api';
 import { Stadium } from '@shared/models/stadium.model';
 import { Stadiums } from './stadiums';
@@ -22,7 +22,7 @@ describe('Stadiums', () => {
   const list = vi.fn<StadiumApi['list']>();
   const create = vi.fn<StadiumApi['create']>();
 
-  function open(response: Observable<Stadium[]> = of([SUEZ, CAIRO])): void {
+  function open(response: Promise<Stadium[]> = Promise.resolve([SUEZ, CAIRO])): void {
     list.mockReturnValue(response);
     TestBed.configureTestingModule({
       providers: [{ provide: StadiumApi, useValue: { list, create } }],
@@ -51,7 +51,7 @@ describe('Stadiums', () => {
 
   beforeEach(() => {
     list.mockReset();
-    create.mockReset().mockReturnValue(of(ASWAN));
+    create.mockReset().mockResolvedValue(ASWAN);
   });
 
   it('should list the stadiums by name, with their size', async () => {
@@ -62,7 +62,7 @@ describe('Stadiums', () => {
   });
 
   it('should add a stadium, show it in the list and empty the form', async () => {
-    const response = new Subject<Stadium>();
+    const response = pending<Stadium>();
     create.mockReturnValue(response);
     open();
     await fillIn();
@@ -71,8 +71,7 @@ describe('Stadiums', () => {
     const { id: _, ...expected } = ASWAN;
     expect(create).toHaveBeenCalledExactlyOnceWith(expected);
 
-    response.next(ASWAN);
-    response.complete();
+    response.resolve(ASWAN);
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
     expect(names()).toEqual(['Aswan Stadium', 'Cairo Stadium', 'Suez Stadium']);
@@ -127,7 +126,7 @@ describe('Stadiums', () => {
   });
 
   it('should say when the name is in use, and accept another', async () => {
-    create.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    create.mockRejectedValue(new HttpErrorResponse({ status: 409 }));
     open();
     await fillIn();
     await click('Add stadium');
@@ -136,15 +135,15 @@ describe('Stadiums', () => {
     ]);
     expect(document.activeElement?.getAttribute('name')).toBe('stadium.name');
     expect(names()).toHaveLength(2);
-    create.mockReturnValue(of(ASWAN));
+    create.mockResolvedValue(ASWAN);
     await type('Name', 'Aswan Stadium');
     await click('Add stadium');
     expect(names()).toHaveLength(3);
   });
 
   it('should show why the API refused the stadium', async () => {
-    create.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Bad rows.' } })),
+    create.mockRejectedValue(
+      new HttpErrorResponse({ status: 400, error: { message: 'Bad rows.' } }),
     );
     open();
     await fillIn();
@@ -153,20 +152,19 @@ describe('Stadiums', () => {
   });
 
   it('should show loading, then an empty list', async () => {
-    const response = new Subject<Stadium[]>();
+    const response = pending<Stadium[]>();
     open(response);
     expect(page.textContent).toContain('Loading stadiums');
-    response.next([]);
-    response.complete();
+    response.resolve([]);
     await fixture.whenStable();
     expect(page.textContent).toContain('There are no stadiums yet.');
   });
 
   it('should show an error if loading fails, and load again on request', async () => {
-    open(throwError(() => new Error('offline')));
+    open(rejected(new Error('offline')));
     await fixture.whenStable();
     expect(page.textContent).toContain('The stadiums could not be loaded.');
-    list.mockReturnValue(of([SUEZ]));
+    list.mockResolvedValue([SUEZ]);
     await click('Try again');
     expect(names()).toEqual(['Suez Stadium']);
   });

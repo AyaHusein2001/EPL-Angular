@@ -46,7 +46,7 @@ export class Users {
   protected readonly pendingOnly: boolean =
     inject(ActivatedRoute).snapshot.data['pendingOnly'] ?? false;
 
-  protected readonly request = resource({ loader: () => firstValueFrom(this.userApi.list()) });
+  protected readonly request = resource({ loader: () => this.userApi.list() });
   /** The users of this page, before the filters. */
   protected readonly users = computed(() => {
     const all = this.request.hasValue() ? this.request.value() : [];
@@ -95,7 +95,7 @@ export class Users {
     this.approvingId.set(id);
     let approved: User;
     try {
-      approved = await firstValueFrom(this.userApi.approve(id));
+      approved = await this.userApi.approve(id);
     } catch (e) {
       this.showRefusal(e as HttpErrorResponse, user);
       return;
@@ -134,7 +134,7 @@ export class Users {
 
     this.removingId.set(id);
     try {
-      await firstValueFrom(this.userApi.remove(id));
+      await this.userApi.remove(id);
     } catch (e) {
       this.showRefusal(e as HttpErrorResponse, user);
       return;

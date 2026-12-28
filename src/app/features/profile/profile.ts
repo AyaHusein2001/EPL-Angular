@@ -15,7 +15,6 @@ import { MatInput } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { firstValueFrom } from 'rxjs';
 import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
 import { HasUnsavedChanges } from '@core/guards/unsaved-changes';
@@ -97,7 +96,7 @@ export class Profile implements HasUnsavedChanges {
   protected readonly request = resource({
     params: () => this.auth.user()?.id,
     loader: async ({ params: id }) => {
-      const user = await firstValueFrom(this.userApi.get(id));
+      const user = await this.userApi.get(id);
       this.fillIn(user);
       return user;
     },
@@ -139,7 +138,7 @@ export class Profile implements HasUnsavedChanges {
     const sent = this.details();
     let user: User;
     try {
-      user = await firstValueFrom(this.userApi.update(id, this.input()));
+      user = await this.userApi.update(id, this.input());
     } catch (e) {
       return this.refusal(e as HttpErrorResponse);
     }

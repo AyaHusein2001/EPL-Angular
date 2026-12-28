@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { pending, rejected } from '@shared/testing/pending';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component, signal } from '@angular/core';
@@ -10,7 +11,6 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Observable, of, Subject, throwError } from 'rxjs';
 import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
 import { User } from '@shared/models/user.model';
@@ -50,7 +50,7 @@ describe('Profile', () => {
   let page: HTMLElement;
   let loader: HarnessLoader;
 
-  async function open(response: Observable<User> = of(SALMA)): Promise<void> {
+  async function open(response: Promise<User> = Promise.resolve(SALMA)): Promise<void> {
     get.mockReturnValue(response);
     harness = await RouterTestingHarness.create('/profile');
     page = harness.routeNativeElement!;
@@ -62,7 +62,7 @@ describe('Profile', () => {
   }
   beforeEach(() => {
     get.mockReset();
-    update.mockReset().mockReturnValue(of(SALMA));
+    update.mockReset().mockResolvedValue(SALMA);
     updateUser.mockReset();
     showMessage.mockReset();
     TestBed.configureTestingModule({
@@ -97,7 +97,7 @@ describe('Profile', () => {
   const labels = async () =>
     Promise.all((await loader.getAllHarnesses(MatFormFieldHarness)).map((one) => one.getLabel()));
   const refuse = (status: number, error: object) =>
-    update.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error })));
+    update.mockRejectedValue(new HttpErrorResponse({ status, error }));
   async function fillInPasswords(): Promise<void> {
     await click('Change password');
     await type('Current password', 'Demo@2027');
@@ -126,7 +126,7 @@ describe('Profile', () => {
   });
 
   it('should save every detail, without username, email or passwords', async () => {
-    const response = new Subject<User>();
+    const response = pending<User>();
     update.mockReturnValue(response);
     await open();
     await type('First name', 'Sara');
@@ -146,8 +146,7 @@ describe('Profile', () => {
     });
 
     const saved = { ...SALMA, firstName: 'Sara' };
-    response.next(saved);
-    response.complete();
+    response.resolve(saved);
     await new Promise((resolve) => setTimeout(resolve));
     expect(updateUser).toHaveBeenCalledExactlyOnceWith(saved);
     expect(showMessage.mock.calls[0][0]).toBe('Your profile was saved.');
@@ -286,20 +285,19 @@ describe('Profile', () => {
   });
 
   it('should show loading, then the form', async () => {
-    const response = new Subject<User>();
+    const response = pending<User>();
     await open(response);
     expect(page.querySelector('[role=status]')?.textContent).toContain('Loading your profile');
-    response.next(SALMA);
-    response.complete();
+    response.resolve(SALMA);
     await new Promise((resolve) => setTimeout(resolve));
     await harness.fixture.whenStable();
     expect(page.querySelector('form')).toBeTruthy();
   });
 
   it('should show an error if loading fails, and load again on request', async () => {
-    await open(throwError(() => new HttpErrorResponse({ status: 500 })));
+    await open(rejected(new HttpErrorResponse({ status: 500 })));
     expect(page.textContent).toContain('Your profile could not be loaded.');
-    get.mockReturnValue(of(SALMA));
+    get.mockResolvedValue(SALMA);
     await click('Try again');
     await new Promise((resolve) => setTimeout(resolve));
     expect(await (await input('First name')).getValue()).toBe('Salma');

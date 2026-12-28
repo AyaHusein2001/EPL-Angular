@@ -53,8 +53,8 @@ export class MyReservations {
   protected readonly request = resource({
     loader: async () => {
       const [matches, reservations] = await Promise.all([
-        firstValueFrom(this.matchApi.list()),
-        firstValueFrom(this.reservationApi.list()),
+        this.matchApi.list(),
+        this.reservationApi.list(),
       ]);
       return { matches, reservations };
     },
@@ -106,7 +106,7 @@ export class MyReservations {
 
     this.cancellingId.set(id);
     try {
-      await firstValueFrom(this.reservationApi.cancel(id));
+      await this.reservationApi.cancel(id);
     } catch (e) {
       // Other errors, such as no connection, are shown by the error interceptor.
       const { status, error } = e as HttpErrorResponse;

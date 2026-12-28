@@ -1,8 +1,8 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { pending } from '@shared/testing/pending';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { MatchDetails } from '@shared/models/match.model';
 import { Role } from '@shared/models/user.model';
@@ -46,7 +46,7 @@ describe('Home', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
-    list.mockReset().mockReturnValue(of([]));
+    list.mockReset().mockResolvedValue([]);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -55,7 +55,7 @@ describe('Home', () => {
 
   it('should show only upcoming matches, soonest first', async () => {
     list.mockReturnValue(
-      of([
+      Promise.resolve([
         match(1, '2027-05-10T20:00:00+03:00'),
         match(2, '2027-04-20T20:00:00+03:00'),
         match(3, NOW),
@@ -72,7 +72,9 @@ describe('Home', () => {
 
   it('should show at most six matches', async () => {
     list.mockReturnValue(
-      of(Array.from({ length: 9 }, (_, i) => match(i + 1, `2027-05-0${i + 1}T20:00:00+03:00`))),
+      Promise.resolve(
+        Array.from({ length: 9 }, (_, i) => match(i + 1, `2027-05-0${i + 1}T20:00:00+03:00`)),
+      ),
     );
     create();
     await fixture.whenStable();
@@ -80,7 +82,7 @@ describe('Home', () => {
   });
 
   it('should show teams, stadium, date and Cairo time on a card', async () => {
-    list.mockReturnValue(of([match(1, '2027-05-10T17:00:00Z')]));
+    list.mockResolvedValue([match(1, '2027-05-10T17:00:00Z')]);
     create();
     await fixture.whenStable();
     const text = cards()[0].textContent;
@@ -105,20 +107,19 @@ describe('Home', () => {
   );
 
   it('should say it is loading until the matches arrive', async () => {
-    const response = new Subject<MatchDetails[]>();
+    const response = pending<MatchDetails[]>();
     list.mockReturnValue(response);
     create();
     fixture.detectChanges();
     expect(page.querySelector('[role=status]')?.textContent).toContain('Loading matches');
-    response.next([match(1, '2027-05-10T20:00:00+03:00')]);
-    response.complete();
+    response.resolve([match(1, '2027-05-10T20:00:00+03:00')]);
     await fixture.whenStable();
     expect(page.querySelector('[role=status]')).toBeNull();
     expect(cardIds()).toEqual([1]);
   });
 
   it('should say when there are no upcoming matches', async () => {
-    list.mockReturnValue(of([match(1, '2027-01-10T20:00:00+02:00')]));
+    list.mockResolvedValue([match(1, '2027-01-10T20:00:00+02:00')]);
     create();
     await fixture.whenStable();
     expect(cards()).toEqual([]);
@@ -126,13 +127,13 @@ describe('Home', () => {
   });
 
   it('should show an error and load again on request', async () => {
-    list.mockReturnValue(throwError(() => new Error('offline')));
+    list.mockRejectedValue(new Error('offline'));
     create();
     await fixture.whenStable();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
     expect(page.textContent).not.toContain('no upcoming matches');
 
-    list.mockReturnValue(of([match(1, '2027-05-10T20:00:00+03:00')]));
+    list.mockResolvedValue([match(1, '2027-05-10T20:00:00+03:00')]);
     const loader = TestbedHarnessEnvironment.loader(fixture);
     await (await loader.getHarness(MatButtonHarness.with({ text: 'Try again' }))).click();
     await fixture.whenStable();

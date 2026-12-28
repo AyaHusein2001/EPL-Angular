@@ -15,7 +15,6 @@ import { MatInput } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { parseId } from '@shared/parse-id';
@@ -62,7 +61,7 @@ export class Payment {
 
   protected readonly request = resource({
     params: () => this.id(),
-    loader: ({ params: id }) => firstValueFrom(this.matchApi.get(id)),
+    loader: ({ params: id }) => this.matchApi.get(id),
   });
   protected readonly match = computed(() =>
     this.request.hasValue() ? this.request.value() : undefined,
@@ -112,9 +111,7 @@ export class Payment {
     this.error.set('');
     let id: number;
     try {
-      ({ id } = await firstValueFrom(
-        this.reservationApi.create({ matchId, seats: this.chosenSeats() }),
-      ));
+      ({ id } = await this.reservationApi.create({ matchId, seats: this.chosenSeats() }));
     } catch (e) {
       await this.handle(e as HttpErrorResponse, matchId);
       return undefined;

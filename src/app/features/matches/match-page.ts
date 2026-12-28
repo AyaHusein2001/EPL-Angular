@@ -4,7 +4,6 @@ import { MatButton } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink, RouterOutlet } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { Auth } from '@core/auth/auth';
 import { parseId } from '@shared/parse-id';
@@ -47,7 +46,7 @@ export class MatchPage {
   protected readonly role = inject(Auth).role;
   protected readonly request = resource({
     params: () => this.id(),
-    loader: ({ params: id }) => firstValueFrom(this.matchApi.get(id)),
+    loader: ({ params: id }) => this.matchApi.get(id),
   });
   protected readonly match = computed(() =>
     this.request.hasValue() ? this.request.value() : undefined,
@@ -55,7 +54,7 @@ export class MatchPage {
   /** Loaded apart from the match, so its details still show if this fails. */
   protected readonly seatsRequest = resource({
     params: () => this.match()?.id,
-    loader: ({ params: id }) => firstValueFrom(this.matchApi.reservedSeats(id)),
+    loader: ({ params: id }) => this.matchApi.reservedSeats(id),
   });
   protected readonly seats = computed(() => {
     const match = this.match();

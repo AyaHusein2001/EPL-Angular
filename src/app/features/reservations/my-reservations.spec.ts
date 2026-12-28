@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { pending } from '@shared/testing/pending';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -6,7 +7,6 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { MatchDetails } from '@shared/models/match.model';
@@ -54,9 +54,9 @@ describe('MyReservations', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime('2027-05-10T17:00:00Z');
-    matches.mockReset().mockReturnValue(of(MATCHES));
-    reservations.mockReset().mockReturnValue(of([]));
-    cancel.mockReset().mockReturnValue(of(undefined));
+    matches.mockReset().mockResolvedValue(MATCHES);
+    reservations.mockReset().mockResolvedValue([]);
+    cancel.mockReset().mockResolvedValue(undefined);
     showMessage.mockReset();
     TestBed.configureTestingModule({
       providers: [
@@ -83,7 +83,7 @@ describe('MyReservations', () => {
     ]);
 
   it('should show the ticket number, teams, stadium, date and time, and seats', async () => {
-    reservations.mockReturnValue(of([reservation(9, 4, ['B9', 'B10'])]));
+    reservations.mockResolvedValue([reservation(9, 4, ['B9', 'B10'])]);
     await open();
     const card = page.querySelector('li')!;
     expect(text(card.querySelector('h3')!)).toBe('Al Ahly vs Rival 4');
@@ -99,7 +99,7 @@ describe('MyReservations', () => {
   });
 
   it('should separate upcoming and past, nearest first, with a running match as upcoming', async () => {
-    reservations.mockReturnValue(of([1, 2, 3, 4, 5].map((id) => reservation(id * 10, id))));
+    reservations.mockResolvedValue([1, 2, 3, 4, 5].map((id) => reservation(id * 10, id)));
     await open();
     expect(sections()).toEqual([
       ['Upcoming', 'EPL-30', 'EPL-50', 'EPL-40'],
@@ -109,7 +109,7 @@ describe('MyReservations', () => {
   });
 
   it('should show every ticket for the same match', async () => {
-    reservations.mockReturnValue(of([reservation(1, 5), reservation(2, 5, ['A2'])]));
+    reservations.mockResolvedValue([reservation(1, 5), reservation(2, 5, ['A2'])]);
     await open();
     expect(sections()).toEqual([['Upcoming', 'EPL-1', 'EPL-2']]);
   });
@@ -124,25 +124,24 @@ describe('MyReservations', () => {
   });
 
   it('should say it is loading, not that there are none', async () => {
-    const response = new Subject<Reservation[]>();
+    const response = pending<Reservation[]>();
     reservations.mockReturnValue(response);
     fixture = TestBed.createComponent(MyReservations);
     page = fixture.nativeElement;
     fixture.detectChanges();
     expect(page.querySelector('[role=status]')?.textContent).toContain('Loading reservations');
     expect(page.textContent).not.toContain('no reservations');
-    response.next([]);
-    response.complete();
+    response.resolve([]);
     await fixture.whenStable();
     expect(page.querySelector('[role=status]')).toBeNull();
   });
 
   it('should show a failure and load again on request', async () => {
-    reservations.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    reservations.mockRejectedValue(new HttpErrorResponse({ status: 500 }));
     await open();
     expect(page.textContent).toContain('could not be loaded');
     expect(page.textContent).not.toContain('no reservations');
-    reservations.mockReturnValue(of([reservation(1, 5)]));
+    reservations.mockResolvedValue([reservation(1, 5)]);
     const loader = TestbedHarnessEnvironment.loader(fixture);
     await (await loader.getHarness(MatButtonHarness.with({ text: 'Try again' }))).click();
     expect(page.textContent).not.toContain('could not be loaded');
@@ -163,7 +162,7 @@ describe('MyReservations', () => {
       await fixture.whenStable();
     }
     async function openWith(...list: Reservation[]): Promise<void> {
-      reservations.mockReturnValue(of(list));
+      reservations.mockResolvedValue(list);
       await open();
       document.body.append(page);
       root = TestbedHarnessEnvironment.documentRootLoader(fixture);
@@ -174,7 +173,7 @@ describe('MyReservations', () => {
       const start = Date.now();
       const hours = 60 * 60 * 1000;
       matches.mockReturnValue(
-        of([
+        Promise.resolve([
           match(1, new Date(start + 72 * hours).toISOString()),
           match(2, new Date(start + 72 * hours - 1).toISOString()),
           match(3, new Date(start - 1).toISOString()),
@@ -210,7 +209,7 @@ describe('MyReservations', () => {
     it('should cancel the chosen reservation, refresh the list and say so', async () => {
       await openWith(reservation(1, 4), reservation(2, 4, ['A2']));
       await (await cancelButtons())[1].click();
-      reservations.mockReturnValue(of([reservation(1, 4)]));
+      reservations.mockResolvedValue([reservation(1, 4)]);
       await answer('Cancel reservation');
       expect(cancel).toHaveBeenCalledExactlyOnceWith(2);
       expect(sections()).toEqual([['Upcoming', 'EPL-1']]);
@@ -219,7 +218,7 @@ describe('MyReservations', () => {
     });
 
     it('should not start twice', async () => {
-      const response = new Subject<void>();
+      const response = pending<void>();
       cancel.mockReturnValue(response);
       await openWith(reservation(1, 4), reservation(2, 4));
       await (await cancelButtons())[0].click();
@@ -236,10 +235,10 @@ describe('MyReservations', () => {
       [409, { message: 'Too close to kick-off.' }, 'Too close to kick-off.'],
       [404, { message: 'Not found.' }, 'no longer exists'],
     ])('should show a %i from the server and refresh the list', async (status, error, expected) => {
-      cancel.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error })));
+      cancel.mockRejectedValue(new HttpErrorResponse({ status, error }));
       await openWith(reservation(1, 4));
       await (await cancelButtons())[0].click();
-      reservations.mockReturnValue(of([reservation(3, 4)]));
+      reservations.mockResolvedValue([reservation(3, 4)]);
       await answer('Cancel reservation');
       expect(alert()).toContain(expected);
       expect(sections()).toEqual([['Upcoming', 'EPL-3']]);
@@ -250,7 +249,7 @@ describe('MyReservations', () => {
     });
 
     it('should keep the list and allow another try after a connection error', async () => {
-      cancel.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      cancel.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
       await openWith(reservation(1, 4));
       await (await cancelButtons())[0].click();
       await answer('Cancel reservation');

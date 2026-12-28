@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { firstValueFrom, Observable } from 'rxjs';
 import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
 import { User } from '@shared/models/user.model';
@@ -91,10 +90,10 @@ export class ProfilePhoto {
     this.save(this.userApi.removePhoto(id), 'Your photo was removed.');
   }
 
-  private async save(request: Observable<User>, message: string): Promise<void> {
+  private async save(request: Promise<User>, message: string): Promise<void> {
     let user: User;
     try {
-      user = await firstValueFrom(request);
+      user = await request;
     } catch (e) {
       // Other errors, such as no connection, are shown by the error interceptor.
       const { status, error } = e as HttpErrorResponse;

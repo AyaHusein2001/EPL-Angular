@@ -1,10 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { pending, rejected } from '@shared/testing/pending';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Observable, of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { MatchDetails } from '@shared/models/match.model';
 import { Role } from '@shared/models/user.model';
@@ -47,7 +47,7 @@ describe('MatchPage', () => {
       now?: string;
       url?: string;
     } = {},
-    response: Observable<MatchDetails> = of(MATCH),
+    response: Promise<MatchDetails> = Promise.resolve(MATCH),
   ): Promise<void> {
     vi.setSystemTime(now);
     signInAs(role);
@@ -74,12 +74,12 @@ describe('MatchPage', () => {
       link.textContent!.trim(),
       link.getAttribute('href'),
     ]);
-  const failWith = (status: number) => throwError(() => new HttpErrorResponse({ status }));
+  const failWith = (status: number) => rejected(new HttpErrorResponse({ status }));
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     get.mockReset();
-    reservedSeats.mockReset().mockReturnValue(of(['A2', 'C5', 'C6']));
+    reservedSeats.mockReset().mockResolvedValue(['A2', 'C5', 'C6']);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -179,7 +179,7 @@ describe('MatchPage', () => {
     });
 
     it('should show the match while the seats are loading', async () => {
-      const response = new Subject<string[]>();
+      const response = pending<string[]>();
       reservedSeats.mockReturnValue(response);
       await open();
       await vi.waitFor(() =>
@@ -187,8 +187,7 @@ describe('MatchPage', () => {
       );
       expect(heading()).toBe('Al Ahly vs Zamalek');
       expect(totals()).toEqual([]);
-      response.next([]);
-      response.complete();
+      response.resolve([]);
       await stable();
       expect(page.querySelector('[role=status]')).toBeNull();
       expect(totals()).toEqual(['Vacant seats: 50', 'Reserved seats: 0']);
@@ -203,7 +202,7 @@ describe('MatchPage', () => {
         'seats could not be loaded',
       );
       expect(page.textContent).not.toContain('View seats');
-      reservedSeats.mockReturnValue(of(['A1']));
+      reservedSeats.mockResolvedValue(['A1']);
       const loader = TestbedHarnessEnvironment.loader(harness.fixture);
       await (await loader.getHarness(MatButtonHarness.with({ text: 'Try again' }))).click();
       await stable();
@@ -234,7 +233,7 @@ describe('MatchPage', () => {
   it('should load the new match when the id in the URL changes', async () => {
     await open();
     await stable();
-    get.mockReturnValue(of({ ...MATCH, id: 8, homeTeam: { id: 3, name: 'Smouha' } }));
+    get.mockResolvedValue({ ...MATCH, id: 8, homeTeam: { id: 3, name: 'Smouha' } });
     await harness.navigateByUrl('/matches/8');
     await stable();
     expect(get).toHaveBeenLastCalledWith(8);
@@ -242,11 +241,10 @@ describe('MatchPage', () => {
   });
 
   it('should say it is loading until the match arrives', async () => {
-    const response = new Subject<MatchDetails>();
+    const response = pending<MatchDetails>();
     await open({}, response);
     expect(page.querySelector('[role=status]')?.textContent).toContain('Loading match');
-    response.next(MATCH);
-    response.complete();
+    response.resolve(MATCH);
     await stable();
     expect(page.querySelector('[role=status]')).toBeNull();
     expect(heading()).toBe('Al Ahly vs Zamalek');
@@ -257,7 +255,7 @@ describe('MatchPage', () => {
     await stable();
     expect(heading()).toBe('Match details');
     expect(page.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
-    get.mockReturnValue(of(MATCH));
+    get.mockResolvedValue(MATCH);
     const loader = TestbedHarnessEnvironment.loader(harness.fixture);
     await (await loader.getHarness(MatButtonHarness.with({ text: 'Try again' }))).click();
     await stable();

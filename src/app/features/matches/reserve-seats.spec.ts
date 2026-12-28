@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { pending } from '@shared/testing/pending';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
@@ -6,7 +7,7 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { Subject } from 'rxjs';
 import { LiveSeats, SeatUpdate } from '@core/api/live-seats';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
@@ -54,9 +55,9 @@ describe('ReserveSeats', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime('2027-05-10T16:59:59Z');
-    matches.mockReset().mockReturnValue(of([MATCH, other(8, '2027-05-20T20:00:00+03:00')]));
-    reservedSeats.mockReset().mockReturnValue(of(['A2']));
-    reservations.mockReset().mockReturnValue(of([]));
+    matches.mockReset().mockResolvedValue([MATCH, other(8, '2027-05-20T20:00:00+03:00')]);
+    reservedSeats.mockReset().mockResolvedValue(['A2']);
+    reservations.mockReset().mockResolvedValue([]);
     showMessage.mockReset();
     live = new Subject();
     watch.mockReset().mockReturnValue(live);
@@ -187,7 +188,7 @@ describe('ReserveSeats', () => {
     });
 
     it("should not say that the fan's own seats were taken, after paying", async () => {
-      reservations.mockReturnValue(of([reservation(7, ['A2'])]));
+      reservations.mockResolvedValue([reservation(7, ['A2'])]);
       await open('/matches/7/reserve?seats=A2');
       expect(summary()).toEqual([]);
       expect(showMessage).not.toHaveBeenCalled();
@@ -294,14 +295,14 @@ describe('ReserveSeats', () => {
   describe('clashing matches', () => {
     it('should show each reservation in the way, and no seats', async () => {
       matches.mockReturnValue(
-        of([
+        Promise.resolve([
           MATCH,
           other(8, '2027-05-10T18:30:00+03:00'),
           other(9, '2027-05-10T18:59:00Z'),
           other(10, '2027-05-11T20:00:00+03:00'),
         ]),
       );
-      reservations.mockReturnValue(of([reservation(8), reservation(9, ['C1']), reservation(10)]));
+      reservations.mockResolvedValue([reservation(8), reservation(9, ['C1']), reservation(10)]);
       await open();
       const items = [...page.querySelectorAll('section li')].map((item) => item.textContent);
       expect(items).toHaveLength(2);
@@ -315,8 +316,8 @@ describe('ReserveSeats', () => {
     });
 
     it('should allow more seats for the same match, and matches 2 hours apart', async () => {
-      matches.mockReturnValue(of([MATCH, other(8, '2027-05-10T18:00:00+03:00')]));
-      reservations.mockReturnValue(of([reservation(7), reservation(8)]));
+      matches.mockResolvedValue([MATCH, other(8, '2027-05-10T18:00:00+03:00')]);
+      reservations.mockResolvedValue([reservation(7), reservation(8)]);
       await open();
       expect(map()).toBeTruthy();
     });
@@ -343,31 +344,30 @@ describe('ReserveSeats', () => {
   });
 
   it('should show the not-found message when the API does not know the match', async () => {
-    reservedSeats.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    reservedSeats.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
     await open('/matches/99/reserve');
     expect(page.textContent).toContain('There is no match at this address');
     expect(page.querySelector('[role=alert]')).toBeNull();
   });
 
   it('should say it is loading until everything arrives', async () => {
-    const response = new Subject<string[]>();
+    const response = pending<string[]>();
     reservedSeats.mockReturnValue(response);
     harness = await RouterTestingHarness.create('/matches/7/reserve');
     page = harness.routeNativeElement!;
     expect(page.querySelector('[role=status]')?.textContent).toContain('Loading seats');
-    response.next([]);
-    response.complete();
+    response.resolve([]);
     await stable();
     expect(page.textContent).not.toContain('Loading seats');
     expect(map()).toBeTruthy();
   });
 
   it('should show a failure and load again on request', async () => {
-    reservations.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    reservations.mockRejectedValue(new HttpErrorResponse({ status: 500 }));
     await open();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
     expect(map()).toBeNull();
-    reservations.mockReturnValue(of([]));
+    reservations.mockResolvedValue([]);
     await (await button('Try again')).click();
     await stable();
     expect(page.querySelector('[role=alert]')).toBeNull();

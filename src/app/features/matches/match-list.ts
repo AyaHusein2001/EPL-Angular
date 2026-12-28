@@ -6,7 +6,6 @@ import { MatInput } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { Auth } from '@core/auth/auth';
 import { MatchApi } from '@core/api/match-api';
 import { provideIsoDates } from '@shared/dates/iso-dates';
@@ -56,7 +55,7 @@ export class MatchList {
   readonly stadium = input<string>();
   readonly date = input<string>();
 
-  protected readonly matches = resource({ loader: () => firstValueFrom(this.matchApi.list()) });
+  protected readonly matches = resource({ loader: () => this.matchApi.list() });
   private readonly all = computed(() => (this.matches.hasValue() ? this.matches.value() : []));
 
   // If these fail, the matches still show, only without the choices.

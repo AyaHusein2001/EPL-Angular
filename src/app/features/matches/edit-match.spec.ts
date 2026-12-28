@@ -8,7 +8,6 @@ import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { StadiumApi } from '@core/api/stadium-api';
 import { TeamApi } from '@core/api/team-api';
@@ -68,8 +67,8 @@ describe('EditMatch', () => {
           withComponentInputBinding(),
         ),
         { provide: MatchApi, useValue: api },
-        { provide: TeamApi, useValue: { list: () => of(TEAMS) } },
-        { provide: StadiumApi, useValue: { list: () => of(STADIUMS) } },
+        { provide: TeamApi, useValue: { list: () => Promise.resolve(TEAMS) } },
+        { provide: StadiumApi, useValue: { list: () => Promise.resolve(STADIUMS) } },
       ],
     });
     router = TestBed.inject(Router);
@@ -99,9 +98,9 @@ describe('EditMatch', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-01T18:00:00Z') });
-    api.get.mockReset().mockReturnValue(of(MATCH));
-    api.reservedSeats.mockReset().mockReturnValue(of([]));
-    api.update.mockReset().mockReturnValue(of({ id: 7, ...INPUT }));
+    api.get.mockReset().mockResolvedValue(MATCH);
+    api.reservedSeats.mockReset().mockResolvedValue([]);
+    api.update.mockReset().mockResolvedValue({ id: 7, ...INPUT });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -147,7 +146,7 @@ describe('EditMatch', () => {
   });
 
   it('should lock the stadium once seats are reserved, say why, and still save', async () => {
-    api.reservedSeats.mockReturnValue(of(['A1']));
+    api.reservedSeats.mockResolvedValue(['A1']);
     await open();
     expect(await (await select('Stadium')).isDisabled()).toBe(true);
     expect((await (await field('Stadium')).getTextHints())[0]).toContain('already reserved');
@@ -166,7 +165,7 @@ describe('EditMatch', () => {
   });
 
   it('should not offer the form for a finished match', async () => {
-    api.get.mockReturnValue(of({ ...MATCH, kickoff: '2027-03-01T16:00:00Z' }));
+    api.get.mockResolvedValue({ ...MATCH, kickoff: '2027-03-01T16:00:00Z' });
     await open();
     expect(page.textContent).toContain('This match is finished');
     expect(page.querySelector('form')).toBeNull();
@@ -175,24 +174,24 @@ describe('EditMatch', () => {
   it.each(['/matches/99/edit', '/matches/abc/edit'])(
     'should say that %s has no match',
     async (url) => {
-      api.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      api.get.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
       await open(url);
       expect(page.textContent).toContain('There is no match at this address');
     },
   );
 
   it('should show an error if loading fails, and load again on request', async () => {
-    api.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    api.get.mockRejectedValue(new HttpErrorResponse({ status: 500 }));
     await open();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
-    api.get.mockReturnValue(of(MATCH));
+    api.get.mockResolvedValue(MATCH);
     await click('Try again');
     expect(page.querySelector('form')).toBeTruthy();
   });
 
   it('should show why the API refused the changes, and keep them', async () => {
-    api.update.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'Reserved.' } })),
+    api.update.mockRejectedValue(
+      new HttpErrorResponse({ status: 409, error: { message: 'Reserved.' } }),
     );
     await open();
     await (await input('Main referee')).setValue('Sherif Nabil');

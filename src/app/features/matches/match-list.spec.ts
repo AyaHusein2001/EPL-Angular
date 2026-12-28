@@ -1,4 +1,5 @@
 import { Location } from '@angular/common';
+import { pending, rejected } from '@shared/testing/pending';
 import { provideLocationMocks } from '@angular/common/testing';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
@@ -7,7 +8,6 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Observable, of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { StadiumApi } from '@core/api/stadium-api';
 import { TeamApi } from '@core/api/team-api';
@@ -65,7 +65,7 @@ describe('MatchList', () => {
 
   async function open(
     url = '/matches',
-    response: Observable<MatchDetails[]> = of(MATCHES),
+    response: Promise<MatchDetails[]> = Promise.resolve(MATCHES),
   ): Promise<void> {
     list.mockReturnValue(response);
     TestBed.configureTestingModule({
@@ -73,8 +73,8 @@ describe('MatchList', () => {
         provideRouter([{ path: 'matches', component: MatchList }], withComponentInputBinding()),
         provideLocationMocks(),
         { provide: MatchApi, useValue: { list } },
-        { provide: TeamApi, useValue: { list: () => of(ALL_TEAMS) } },
-        { provide: StadiumApi, useValue: { list: () => of(ALL_STADIUMS) } },
+        { provide: TeamApi, useValue: { list: () => Promise.resolve(ALL_TEAMS) } },
+        { provide: StadiumApi, useValue: { list: () => Promise.resolve(ALL_STADIUMS) } },
       ],
     });
     router = TestBed.inject(Router);
@@ -227,30 +227,26 @@ describe('MatchList', () => {
   });
 
   it('should say when there are no matches at all', async () => {
-    await open('/matches', of([]));
+    await open('/matches', Promise.resolve([]));
     await stable();
     expect(page.textContent).toContain('There are no matches yet.');
   });
 
   it('should say it is loading until the matches arrive', async () => {
-    const response = new Subject<MatchDetails[]>();
+    const response = pending<MatchDetails[]>();
     await open('/matches', response);
     expect(page.querySelector('[role=status]')?.textContent).toContain('Loading matches');
-    response.next(MATCHES);
-    response.complete();
+    response.resolve(MATCHES);
     await stable();
     expect(page.textContent).not.toContain('Loading');
     expect(sections()).toHaveLength(3);
   });
 
   it('should show an error and load again on request', async () => {
-    await open(
-      '/matches',
-      throwError(() => new Error('offline')),
-    );
+    await open('/matches', rejected(new Error('offline')));
     await stable();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
-    list.mockReturnValue(of(MATCHES));
+    list.mockResolvedValue(MATCHES);
     await (await loader.getHarness(MatButtonHarness.with({ text: 'Try again' }))).click();
     await stable();
     expect(page.querySelector('[role=alert]')).toBeNull();

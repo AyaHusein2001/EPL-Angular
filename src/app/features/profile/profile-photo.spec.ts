@@ -4,7 +4,6 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of, throwError } from 'rxjs';
 import { UserApi } from '@core/api/user-api';
 import { Auth } from '@core/auth/auth';
 import { SessionUser } from '@core/auth/session';
@@ -32,8 +31,8 @@ describe('ProfilePhoto', () => {
 
   beforeEach(async () => {
     user.set(SALMA);
-    setPhoto.mockReset().mockReturnValue(of({ ...SALMA, photo: PHOTO } as User));
-    removePhoto.mockReset().mockReturnValue(of(SALMA as User));
+    setPhoto.mockReset().mockResolvedValue({ ...SALMA, photo: PHOTO } as User);
+    removePhoto.mockReset().mockResolvedValue(SALMA as User);
     resize.mockReset().mockResolvedValue(PHOTO);
     showMessage.mockReset();
     TestBed.configureTestingModule({
@@ -97,8 +96,8 @@ describe('ProfilePhoto', () => {
   });
 
   it('should show why the API refused the photo', async () => {
-    setPhoto.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Too big.' } })),
+    setPhoto.mockRejectedValue(
+      new HttpErrorResponse({ status: 400, error: { message: 'Too big.' } }),
     );
     await choose();
     expect(page.querySelector('[role=alert]')!.textContent).toContain('Too big.');

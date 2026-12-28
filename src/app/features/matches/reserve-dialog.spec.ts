@@ -7,7 +7,7 @@ import {
   withRouterConfig,
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { NEVER, of } from 'rxjs';
+import { NEVER } from 'rxjs';
 import { LiveSeats } from '@core/api/live-seats';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
@@ -52,9 +52,13 @@ describe('ReserveDialog', () => {
         ),
         {
           provide: MatchApi,
-          useValue: { get: () => of(MATCH), list: () => of([MATCH]), reservedSeats: () => of([]) },
+          useValue: {
+            get: () => Promise.resolve(MATCH),
+            list: () => Promise.resolve([MATCH]),
+            reservedSeats: () => Promise.resolve([]),
+          },
         },
-        { provide: ReservationApi, useValue: { list: () => of([]) } },
+        { provide: ReservationApi, useValue: { list: () => Promise.resolve([]) } },
         { provide: LiveSeats, useValue: { watch: () => NEVER } },
       ],
     });

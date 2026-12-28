@@ -3,7 +3,6 @@ import { Component, computed, inject, input, resource, signal, viewChild } from 
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { HasUnsavedChanges } from '@core/guards/unsaved-changes';
 import { parseId } from '@shared/parse-id';
@@ -31,8 +30,8 @@ export class EditMatch implements HasUnsavedChanges {
     params: () => this.id(),
     loader: async ({ params: id }) => {
       const [match, reservedSeats, choices] = await Promise.all([
-        firstValueFrom(this.matchApi.get(id)),
-        firstValueFrom(this.matchApi.reservedSeats(id)),
+        this.matchApi.get(id),
+        this.matchApi.reservedSeats(id),
         this.loadChoices(),
       ]);
       return { match, reservedSeats, choices };
@@ -64,7 +63,7 @@ export class EditMatch implements HasUnsavedChanges {
     this.pending.set(true);
     this.error.set('');
     try {
-      await firstValueFrom(this.matchApi.update(id, match));
+      await this.matchApi.update(id, match);
     } catch (e) {
       // Other errors, such as no connection, are shown by the error interceptor.
       const { status, error } = e as HttpErrorResponse;

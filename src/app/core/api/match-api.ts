@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { forkJoin, map, Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { API_URL } from '@core/config/api-url';
 import { BACKGROUND_REQUEST } from '@core/interceptors/background-request';
 import { Match, MatchDetails, MatchInput } from '@shared/models/match.model';
@@ -21,41 +21,40 @@ export class MatchApi {
   private readonly url = `${inject(API_URL)}/matches`;
 
   /** Every match, in the order the API stores them. */
-  list(): Observable<MatchDetails[]> {
-    return forkJoin([
-      this.http.get<Match[]>(this.url),
+  async list(): Promise<MatchDetails[]> {
+    const [matches, teams, stadiums] = await Promise.all([
+      firstValueFrom(this.http.get<Match[]>(this.url)),
       this.teams.list(),
       this.stadiums.list(),
-    ]).pipe(
-      map(([matches, teams, stadiums]) =>
-        matches.map((match) => withDetails(match, teams, stadiums)),
-      ),
-    );
+    ]);
+    return (matches ?? []).map((match) => withDetails(match, teams, stadiums));
   }
 
   /** One match. Fails with the API's 404 when the id is unknown. */
-  get(id: number): Observable<MatchDetails> {
-    return forkJoin([
-      this.http.get<Match>(`${this.url}/${id}`),
+  async get(id: number): Promise<MatchDetails> {
+    const [match, teams, stadiums] = await Promise.all([
+      firstValueFrom(this.http.get<Match>(`${this.url}/${id}`)),
       this.teams.list(),
       this.stadiums.list(),
-    ]).pipe(map(([match, teams, stadiums]) => withDetails(match, teams, stadiums)));
+    ]);
+    return withDetails(match, teams, stadiums);
   }
 
   /** The labels of the reserved seats, such as `B12`. Use `LiveSeats` to follow them. */
-  reservedSeats(id: number, { background = false } = {}): Observable<string[]> {
-    return this.http.get<string[]>(`${this.url}/${id}/seats`, {
-      context: new HttpContext().set(BACKGROUND_REQUEST, background),
-    });
+  async reservedSeats(id: number, { background = false } = {}): Promise<string[]> {
+    const context = new HttpContext().set(BACKGROUND_REQUEST, background);
+    return (
+      (await firstValueFrom(this.http.get<string[]>(`${this.url}/${id}/seats`, { context }))) ?? []
+    );
   }
 
-  create(match: MatchInput): Observable<Match> {
-    return this.http.post<Match>(this.url, match);
+  create(match: MatchInput): Promise<Match> {
+    return firstValueFrom(this.http.post<Match>(this.url, match));
   }
 
   /** Replaces every field of the match, so send them all. */
-  update(id: number, match: MatchInput): Observable<Match> {
-    return this.http.put<Match>(`${this.url}/${id}`, match);
+  update(id: number, match: MatchInput): Promise<Match> {
+    return firstValueFrom(this.http.put<Match>(`${this.url}/${id}`, match));
   }
 }
 

@@ -3,7 +3,6 @@ import { Component, computed, inject, input, resource } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { parseId } from '@shared/parse-id';
@@ -28,8 +27,8 @@ export class Confirmation {
   protected readonly request = resource({
     params: () => this.id(),
     loader: async ({ params: id }) => {
-      const reservation = await firstValueFrom(this.reservationApi.get(id));
-      const match = await firstValueFrom(this.matchApi.get(reservation.matchId));
+      const reservation = await this.reservationApi.get(id);
+      const match = await this.matchApi.get(reservation.matchId);
       return { reservation, match };
     },
   });

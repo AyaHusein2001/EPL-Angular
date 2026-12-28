@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { pending, rejected } from '@shared/testing/pending';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
@@ -7,7 +8,6 @@ import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
 import { MatchDetails } from '@shared/models/match.model';
@@ -47,8 +47,8 @@ describe('Payment', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime('2027-05-10T16:59:59Z');
-    get.mockReset().mockReturnValue(of(MATCH));
-    create.mockReset().mockReturnValue(of(RESERVATION));
+    get.mockReset().mockResolvedValue(MATCH);
+    create.mockReset().mockResolvedValue(RESERVATION);
     showMessage.mockReset();
     TestBed.configureTestingModule({
       providers: [
@@ -70,7 +70,7 @@ describe('Payment', () => {
   const loader = () => TestbedHarnessEnvironment.loader(harness.fixture);
   const url = () => TestBed.inject(Router).url;
   const failWith = (status: number, error?: object) =>
-    throwError(() => new HttpErrorResponse({ status, error }));
+    rejected(new HttpErrorResponse({ status, error }));
   async function open(at = URL): Promise<void> {
     harness = await RouterTestingHarness.create(at);
     page = harness.routeNativeElement!;
@@ -164,7 +164,7 @@ describe('Payment', () => {
   });
 
   it('should reserve once, however often the form is submitted', async () => {
-    const response = new Subject<Reservation>();
+    const response = pending<Reservation>();
     create.mockReturnValue(response);
     await open();
     await pay();
@@ -173,8 +173,7 @@ describe('Payment', () => {
     button.click();
     form.dispatchEvent(new Event('submit'));
     expect(button.textContent).toContain('Reserving');
-    response.next(RESERVATION);
-    response.complete();
+    response.resolve(RESERVATION);
     // Before the confirmation has opened.
     form.dispatchEvent(new Event('submit'));
     await harness.fixture.whenStable();
@@ -194,7 +193,7 @@ describe('Payment', () => {
     await open();
     await pay();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('only once');
-    create.mockReturnValue(of(RESERVATION));
+    create.mockResolvedValue(RESERVATION);
     await pay();
     expect(url()).toBe('/reservations/12');
   });
@@ -204,7 +203,7 @@ describe('Payment', () => {
     await open();
     await pay();
     expect(url()).toBe(URL);
-    create.mockReturnValue(of(RESERVATION));
+    create.mockResolvedValue(RESERVATION);
     await pay();
     expect(url()).toBe('/reservations/12');
   });
@@ -241,7 +240,7 @@ describe('Payment', () => {
     get.mockReturnValue(failWith(500));
     await open();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
-    get.mockReturnValue(of(MATCH));
+    get.mockResolvedValue(MATCH);
     await (await loader().getHarness(MatButtonHarness.with({ text: 'Try again' }))).click();
     expect(page.querySelector('form')).toBeTruthy();
   });
