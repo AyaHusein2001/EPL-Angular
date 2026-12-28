@@ -98,7 +98,7 @@ The production build calls the API at `/api` on its own address, so the server t
 The app is two parts: the Angular build goes on [Vercel](https://vercel.com) and the API goes on [Render](https://render.com), both on their free plans. Vercel cannot host the API, because it keeps `db.json` as a file and runs no long-lived server.
 
 - **API (Render):** `render.yaml` describes the service. Create it with **New > Blueprint** and pick this repository. Render generates `JWT_SECRET`, sets `HOST=0.0.0.0` so the API accepts outside connections, and starts `npm run start:api`. Each restart creates a fresh `db.json` from the seed, so registrations and reservations do not last. On the free plan the service sleeps after about 15 minutes without a request, and the first request afterwards takes up to a minute.
-- **App (Vercel):** import the repository; Vercel detects Angular. `vercel.json` sends `/api/*` to the Render service and every other path to `index.html`, so the build's `apiUrl: '/api'` works without CORS. If Render gives the service another address than `https://epl-api.onrender.com`, change it in `vercel.json`.
+- **App (Vercel):** import the repository; Vercel detects Angular. `vercel.json` sends `/api/*` to the Render service and every other path to `index.html`, so the build's `apiUrl: '/api'` works without CORS. If Render gives the service another address than `https://epl-api-036b.onrender.com`, change it in `vercel.json`.
 
 ## Git hooks
 
