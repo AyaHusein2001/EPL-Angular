@@ -1,5 +1,4 @@
-import { Component, computed, inject, resource } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, input, resource } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDatepickerInputEvent, MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -18,17 +17,13 @@ import { Icon } from '@shared/ui/icon';
 import { MatchRow } from '@shared/ui/match-row';
 import { TeamCrest } from '@shared/ui/team-crest';
 import { isCalendarDate } from '@shared/validators/account-rules';
+import { matchChoices } from './match-choices';
 
 const SECTIONS: { phase: MatchPhase; title: string }[] = [
   { phase: 'upcoming', title: 'Upcoming' },
   { phase: 'in progress', title: 'In progress' },
   { phase: 'finished', title: 'Finished' },
 ];
-
-interface Option {
-  id: number;
-  name: string;
-}
 
 /** The URL holds the filters, so refresh, back and shared links work without more code. */
 @Component({
@@ -56,28 +51,36 @@ export class MatchList {
   private readonly auth = inject(Auth);
   protected readonly isManager = computed(() => this.auth.role() === 'manager');
 
-  private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
+  // The router binds the query parameters because of `withComponentInputBinding()`.
+  readonly team = input<string>();
+  readonly stadium = input<string>();
+  readonly date = input<string>();
 
   protected readonly matches = resource({ loader: () => firstValueFrom(this.matchApi.list()) });
   private readonly all = computed(() => (this.matches.hasValue() ? this.matches.value() : []));
 
-  // Only teams and stadiums that have a match, so no choice is a dead end on its own.
+  // If these fail, the matches still show, only without the choices.
+  private readonly choices = resource({ loader: matchChoices() });
   protected readonly teams = computed(() =>
-    options(this.all().flatMap(({ homeTeam, awayTeam }) => [homeTeam, awayTeam])),
+    this.choices.hasValue() ? this.choices.value().teams : [],
   );
-  protected readonly stadiums = computed(() => options(this.all().map(({ stadium }) => stadium)));
+  protected readonly stadiums = computed(() =>
+    this.choices.hasValue() ? this.choices.value().stadiums : [],
+  );
 
   // A value in the URL that matches nothing we offer is ignored, so the fields never hide a filter.
-  protected readonly team = computed(() => known(this.teams(), this.params().get('team')));
-  protected readonly stadium = computed(() => known(this.stadiums(), this.params().get('stadium')));
-  protected readonly date = computed(() => {
-    const date = this.params().get('date') ?? '';
+  protected readonly teamId = computed(() => exists(this.teams(), this.team()));
+  protected readonly stadiumId = computed(() => exists(this.stadiums(), this.stadium()));
+  protected readonly day = computed(() => {
+    const date = this.date() ?? '';
     return isCalendarDate(date) ? date : '';
   });
-  protected readonly isFiltered = computed(() => !!(this.team() || this.stadium() || this.date()));
+  protected readonly isFiltered = computed(
+    () => !!(this.teamId() || this.stadiumId() || this.day()),
+  );
 
   protected readonly found = computed(() => {
-    const [team, stadium, date] = [this.team(), this.stadium(), this.date()];
+    const [team, stadium, date] = [this.teamId(), this.stadiumId(), this.day()];
     return this.all().filter(
       (match) =>
         (!team || match.homeTeamId === team || match.awayTeamId === team) &&
@@ -121,14 +124,7 @@ function byMonth(matches: MatchDetails[]): MatchDetails[][] {
   return [...months.values()];
 }
 
-/** Unique, by name. */
-function options(items: Option[]): Option[] {
-  return [...new Map(items.map((item) => [item.id, item])).values()].sort((a, b) =>
-    a.name.localeCompare(b.name),
-  );
-}
-
 /** The id if it is one of the options, or 0 for no filter. */
-function known(items: Option[], id: string | null): number {
+function exists(items: { id: number }[], id: string | undefined): number {
   return items.find((item) => String(item.id) === id)?.id ?? 0;
 }

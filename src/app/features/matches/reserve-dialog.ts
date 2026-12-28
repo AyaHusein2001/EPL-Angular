@@ -25,6 +25,7 @@ export class ReserveDialog {
   private readonly viewContainerRef = inject(ViewContainerRef);
   /** The router binds the `:id` here. The dialog is not routed, so it is handed on below. */
   protected readonly id = input<string>();
+  protected readonly seats = input<string>();
 
   constructor() {
     // Opened any earlier, while the router creates this component, it would stay empty at first
@@ -42,6 +43,7 @@ export class ReserveDialog {
     });
     // Set before the dialog's first render, so it never shows "not found" for a moment.
     dialog.componentRef?.setInput('id', this.id());
+    dialog.componentRef?.setInput('seats', this.seats());
     let destroyed = false;
     this.destroyRef.onDestroy(() => {
       destroyed = true;

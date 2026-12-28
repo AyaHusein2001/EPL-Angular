@@ -1,4 +1,4 @@
-import { ParamMap, Params } from '@angular/router';
+import { Params } from '@angular/router';
 import { isSeatIn } from '@shared/models/seat';
 import { Stadium } from '@shared/models/stadium.model';
 
@@ -12,8 +12,8 @@ export function seatsToUrl(seats: readonly string[]): Params {
 }
 
 /** Drops anything that is not a seat of this lounge, because anyone can edit a URL. */
-export function seatsFromUrl(params: ParamMap, lounge: Stadium): string[] {
-  const seats = (params.get('seats') ?? '').split(',').filter((seat) => isSeatIn(seat, lounge));
+export function seatsFromUrl(value: string | undefined, lounge: Stadium): string[] {
+  const seats = (value ?? '').split(',').filter((seat) => isSeatIn(seat, lounge));
   return inLoungeOrder([...new Set(seats)]);
 }
 

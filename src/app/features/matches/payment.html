@@ -22,15 +22,15 @@
     @if (started()) {
       <p class="mt-6 mb-4">This match has started, so seats can no longer be reserved.</p>
       <a matButton="filled" routerLink="/matches">See all matches</a>
-    } @else if (!seats().length) {
+    } @else if (!chosenSeats().length) {
       <p class="mt-6 mb-4">You have not chosen any seats yet.</p>
       <a matButton="filled" [routerLink]="['/matches', match.id, 'reserve']">Choose seats</a>
     } @else {
       <h2 class="mt-6 text-xl font-bold">
-        {{ seats().length === 1 ? '1 seat' : seats().length + ' seats' }}
+        {{ chosenSeats().length === 1 ? '1 seat' : chosenSeats().length + ' seats' }}
       </h2>
       <ul class="mt-2 flex flex-wrap gap-2" aria-label="Seats to reserve">
-        @for (seat of seats(); track seat) {
+        @for (seat of chosenSeats(); track seat) {
           <li class="rounded-md bg-primary-container px-3 py-1 text-on-primary-container">
             {{ seat }}
           </li>

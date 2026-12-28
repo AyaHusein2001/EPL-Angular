@@ -5,7 +5,7 @@ import { MatButton } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { EMPTY, firstValueFrom, switchMap } from 'rxjs';
 import { LiveSeats, SeatUpdate } from '@core/api/live-seats';
 import { MatchApi } from '@core/api/match-api';
@@ -27,12 +27,13 @@ export class ReserveSeats {
   private readonly reservationApi = inject(ReservationApi);
   private readonly liveSeats = inject(LiveSeats);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly snackBar = inject(MatSnackBar);
 
   protected readonly id = input<number | undefined, string | undefined>(undefined, {
     transform: parseId,
   });
+  /** The seats to select, as in `?seats=B7,B8`. A dialog is not routed, so `ReserveDialog` hands them on. */
+  protected readonly seats = input<string>();
 
   protected readonly request = resource({
     params: () => this.id(),
@@ -106,7 +107,7 @@ export class ReserveSeats {
   /** Selects the seats in the URL, after coming back from the payment page. */
   private restoreSelection(): void {
     const match = this.match();
-    const seats = match ? seatsFromUrl(this.route.snapshot.queryParamMap, match.stadium) : [];
+    const seats = match ? seatsFromUrl(this.seats(), match.stadium) : [];
     // Going back after paying: the fan has these already, so nobody took them.
     const own = (this.loaded()?.reservations ?? [])
       .filter(({ matchId }) => matchId === match?.id)

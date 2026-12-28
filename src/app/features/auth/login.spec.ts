@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { API_URL } from '@core/config/api-url';
 import { Role } from '@shared/models/user.model';
@@ -22,10 +22,13 @@ describe('Login', () => {
   async function open(url = '/auth/login'): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([
-          { path: 'auth/login', component: Login },
-          { path: '**', children: [] },
-        ]),
+        provideRouter(
+          [
+            { path: 'auth/login', component: Login },
+            { path: '**', children: [] },
+          ],
+          withComponentInputBinding(),
+        ),
         provideHttpClientTesting(),
         { provide: API_URL, useValue: API },
       ],

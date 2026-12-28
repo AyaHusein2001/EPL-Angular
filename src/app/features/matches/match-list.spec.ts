@@ -5,15 +5,26 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
+import { StadiumApi } from '@core/api/stadium-api';
+import { TeamApi } from '@core/api/team-api';
 import { MatchDetails } from '@shared/models/match.model';
 import { MatchList } from './match-list';
 
 const TEAMS = ['', 'Zamalek', 'Al Ahly', 'Smouha', 'Pyramids'];
 const STADIUMS = ['', 'Suez Stadium', 'Cairo Stadium'];
+// Every one, with Pyramids having no match.
+const ALL_TEAMS = TEAMS.slice(1).map((name, index) => ({ id: index + 1, name }));
+const ALL_STADIUMS = STADIUMS.slice(1).map((name, index) => ({
+  id: index + 1,
+  name,
+  city: 'X',
+  rows: 5,
+  seatsPerRow: 10,
+}));
 
 function match(
   id: number,
@@ -59,9 +70,11 @@ describe('MatchList', () => {
     list.mockReturnValue(response);
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'matches', component: MatchList }]),
+        provideRouter([{ path: 'matches', component: MatchList }], withComponentInputBinding()),
         provideLocationMocks(),
         { provide: MatchApi, useValue: { list } },
+        { provide: TeamApi, useValue: { list: () => of(ALL_TEAMS) } },
+        { provide: StadiumApi, useValue: { list: () => of(ALL_STADIUMS) } },
       ],
     });
     router = TestBed.inject(Router);
@@ -194,12 +207,12 @@ describe('MatchList', () => {
     expect(dateInput().value).toBe('');
   });
 
-  it('should only offer teams that have a match, by name', async () => {
+  it('should offer every team, by name', async () => {
     await open();
     const teams = await select(0);
     await teams.open();
     const texts = await Promise.all((await teams.getOptions()).map((option) => option.getText()));
-    expect(texts).toEqual(['All teams', 'Al Ahly', 'Smouha', 'Zamalek']);
+    expect(texts).toEqual(['All teams', 'Al Ahly', 'Pyramids', 'Smouha', 'Zamalek']);
   });
 
   it('should say when no match fits, and clear the filters', async () => {

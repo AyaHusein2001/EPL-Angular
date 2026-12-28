@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, resource, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import {
   form,
   FormField,
@@ -15,7 +14,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MatchApi } from '@core/api/match-api';
 import { ReservationApi } from '@core/api/reservation-api';
@@ -53,13 +52,13 @@ export class Payment {
   private readonly matchApi = inject(MatchApi);
   private readonly reservationApi = inject(ReservationApi);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly snackBar = inject(MatSnackBar);
 
   protected readonly id = input<number | undefined, string | undefined>(undefined, {
     transform: parseId,
   });
-  private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
+  /** The chosen seats, as in `?seats=B7,B8`. */
+  protected readonly seats = input<string>();
 
   protected readonly request = resource({
     params: () => this.id(),
@@ -76,12 +75,12 @@ export class Payment {
     const error = this.request.error();
     return this.id() === undefined || (error instanceof HttpErrorResponse && error.status === 404);
   });
-  protected readonly seats = computed(() => {
+  protected readonly chosenSeats = computed(() => {
     const match = this.match();
-    return match ? seatsFromUrl(this.query(), match.stadium) : [];
+    return match ? seatsFromUrl(this.seats(), match.stadium) : [];
   });
   /** Brings the fan back to the map with the same seats selected. */
-  protected readonly seatsQuery = computed(() => seatsToUrl(this.seats()));
+  protected readonly seatsQuery = computed(() => seatsToUrl(this.chosenSeats()));
 
   private readonly model = signal({ cardNumber: '', pin: '' });
   protected readonly error = signal('');
@@ -113,7 +112,9 @@ export class Payment {
     this.error.set('');
     let id: number;
     try {
-      ({ id } = await firstValueFrom(this.reservationApi.create({ matchId, seats: this.seats() })));
+      ({ id } = await firstValueFrom(
+        this.reservationApi.create({ matchId, seats: this.chosenSeats() }),
+      ));
     } catch (e) {
       await this.handle(e as HttpErrorResponse, matchId);
       return undefined;

@@ -43,7 +43,7 @@
   >
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mb-4">
       <mat-label>Team</mat-label>
-      <mat-select [value]="team()" (selectionChange)="setFilters({ team: $event.value })">
+      <mat-select [value]="teamId()" (selectionChange)="setFilters({ team: $event.value })">
         <mat-option [value]="0">All teams</mat-option>
         @for (option of teams(); track option.id) {
           <mat-option [value]="option.id">
@@ -55,7 +55,7 @@
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mb-4">
       <mat-label>Stadium</mat-label>
-      <mat-select [value]="stadium()" (selectionChange)="setFilters({ stadium: $event.value })">
+      <mat-select [value]="stadiumId()" (selectionChange)="setFilters({ stadium: $event.value })">
         <mat-option [value]="0">All stadiums</mat-option>
         @for (option of stadiums(); track option.id) {
           <mat-option [value]="option.id">{{ option.name }}</mat-option>
@@ -69,7 +69,7 @@
         matInput
         placeholder="DD/MM/YYYY"
         [matDatepicker]="dayPicker"
-        [value]="date()"
+        [value]="day()"
         (dateChange)="setDate($event)"
       />
       <mat-datepicker-toggle matIconSuffix [for]="dayPicker" />

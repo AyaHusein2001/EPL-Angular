@@ -1,10 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { form, FormField, FormRoot, required } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Auth } from '@core/auth/auth';
 import { entryUrl } from '@core/auth/entry-url';
@@ -31,7 +31,8 @@ import { FieldError } from '@shared/ui/field-error';
 export class Login {
   private readonly auth = inject(Auth);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+  /** Where to go after logging in, from `?returnUrl=`. */
+  protected readonly returnUrl = input<string>();
 
   private readonly model = signal({ username: '', password: '' });
   protected readonly error = signal('');
@@ -53,8 +54,9 @@ export class Login {
             this.error.set(loginError((e as HttpErrorResponse).status));
             return;
           }
-          const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-          void this.router.navigateByUrl(entryUrl(role, returnUrl), { replaceUrl: true });
+          void this.router.navigateByUrl(entryUrl(role, this.returnUrl() ?? null), {
+            replaceUrl: true,
+          });
         },
       },
     },
