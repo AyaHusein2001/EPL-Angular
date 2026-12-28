@@ -2,6 +2,12 @@
   <div class="mx-auto w-full max-w-md">
     <h1 class="mb-6 text-3xl font-bold">Log in</h1>
 
+    <!-- Demo hint: lets anyone who opens the deployed app try it straight away. -->
+    <p class="mb-4 rounded-lg bg-secondary-container p-4 text-on-secondary-container">
+      Want to try the app? Log in as the administrator with username
+      <strong>admin</strong> and password <strong>Demo&#64;2027</strong>.
+    </p>
+
     <form class="flex flex-col gap-2" [formRoot]="form">
       <div role="alert">
         @if (error()) {

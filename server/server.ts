@@ -19,7 +19,8 @@ if (jwtSecret.length < MIN_SECRET_LENGTH) {
 if (!existsSync(DB_FILE)) resetDb();
 
 const port = Number(process.env['PORT'] ?? 3000);
-// Local only: this is a development API.
-createApp({ data: DB_FILE, jwtSecret, logger: true }).listen(port, 'localhost', () => {
-  console.log(`API running at http://localhost:${port}`);
+// Local only unless HOST is set: a hosting service has to reach the API from outside the machine.
+const host = process.env['HOST'] ?? 'localhost';
+createApp({ data: DB_FILE, jwtSecret, logger: true }).listen(port, host, () => {
+  console.log(`API running at http://${host}:${port}`);
 });

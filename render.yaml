@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: epl-api
+    runtime: node
+    plan: free
+    # The server's packages are in devDependencies, so install those too.
+    buildCommand: npm install --include=dev
+    startCommand: npm run start:api
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: HOST
+        value: 0.0.0.0
+      - key: JWT_SECRET
+        generateValue: true
