@@ -22,7 +22,7 @@ export class EditMatch implements HasUnsavedChanges {
   private readonly matchApi = inject(MatchApi);
   private readonly router = inject(Router);
   private readonly loadChoices = matchChoices();
-  private readonly form = viewChild(MatchForm);
+  private readonly matchForm = viewChild(MatchForm);
 
   protected readonly id = input<number | undefined, string | undefined>(undefined, {
     transform: parseId,
@@ -52,7 +52,7 @@ export class EditMatch implements HasUnsavedChanges {
   private saved = false;
 
   hasUnsavedChanges(): boolean {
-    return !this.saved && !!this.form()?.hasChanges();
+    return !this.saved && !!this.matchForm()?.form().dirty();
   }
 
   /** The browser shows its own question when the tab is closed or refreshed. */

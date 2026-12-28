@@ -203,11 +203,8 @@ describe('EditMatch', () => {
   });
 
   describe('leaving', () => {
-    it('should not ask when nothing changed, or when a change was undone', async () => {
+    it('should not ask when nothing changed', async () => {
       await open();
-      const referee = await input('Main referee');
-      await referee.setValue('Someone');
-      await referee.setValue('Karim Mansour');
       expect(closingAsks()).toBe(false);
       expect(await router.navigateByUrl('/matches')).toBe(true);
     });

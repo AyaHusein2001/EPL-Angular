@@ -1,4 +1,4 @@
-import { Component, input, OnInit, output, signal } from '@angular/core';
+import { Component, input, linkedSignal, output } from '@angular/core';
 import { disabled, form, FormField, FormRoot, required } from '@angular/forms/signals';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -41,10 +41,10 @@ import { FieldError } from '@shared/ui/field-error';
   templateUrl: './match-form.html',
   providers: [provideIsoDates()],
 })
-export class MatchForm implements OnInit {
+export class MatchForm {
   readonly teams = input.required<Team[]>();
   readonly stadiums = input.required<Stadium[]>();
-  /** The match to edit. Leave it out for a new one. Only its first value is used. */
+  /** The match to edit. Leave it out for a new one. A different match starts the form again. */
   readonly match = input<Match>();
   /** Keeps the stadium as it is, because fans already hold seats there. */
   readonly stadiumLocked = input(false);
@@ -55,23 +55,11 @@ export class MatchForm implements OnInit {
   /** Emits only when every field is valid. */
   readonly save = output<MatchInput>();
 
-  private savedValues = '';
-
   protected readonly today = new IsoDateAdapter().today();
   /** The date picker takes only today and later days. */
   protected readonly dateFilter = (day: string | null): boolean => !!day && day >= this.today;
-  private readonly model = signal({
-    // 0 means nothing chosen yet, and no record has that id.
-    homeTeamId: 0,
-    awayTeamId: 0,
-    stadiumId: 0,
-    date: null as string | null,
-    time: '',
-    mainReferee: '',
-    linesman1: '',
-    linesman2: '',
-  });
-  protected readonly form = form(
+  private readonly model = linkedSignal(() => valuesOf(this.match()));
+  readonly form = form(
     this.model,
     (path) => {
       chosen(path.homeTeamId, 'Choose the home team.');
@@ -107,35 +95,6 @@ export class MatchForm implements OnInit {
     },
   );
 
-  ngOnInit(): void {
-    const match = this.match();
-    if (match) {
-      const { homeTeamId, awayTeamId, stadiumId, kickoff, mainReferee, linesmen } = match;
-      const [linesman1, linesman2] = linesmen;
-      const [date, time] = isoToCairo(kickoff).split('T');
-      this.model.set({
-        homeTeamId,
-        awayTeamId,
-        stadiumId,
-        date,
-        time,
-        mainReferee,
-        linesman1,
-        linesman2,
-      });
-    }
-    this.savedValues = this.values();
-  }
-
-  /** Whether any field differs from what the form opened with. */
-  hasChanges(): boolean {
-    return this.values() !== this.savedValues;
-  }
-
-  private values(): string {
-    return JSON.stringify(this.model());
-  }
-
   private submit(): void {
     if (this.pending()) return;
     const { date, time, mainReferee, linesman1, linesman2, ...ids } = this.model();
@@ -146,4 +105,25 @@ export class MatchForm implements OnInit {
       linesmen: [linesman1.trim(), linesman2.trim()],
     });
   }
+}
+
+/** The fields of a match to edit, or empty ones for a new match. */
+function valuesOf(match: Match | undefined) {
+  if (!match) {
+    return {
+      // 0 means nothing chosen yet, and no record has that id.
+      homeTeamId: 0,
+      awayTeamId: 0,
+      stadiumId: 0,
+      date: null as string | null,
+      time: '',
+      mainReferee: '',
+      linesman1: '',
+      linesman2: '',
+    };
+  }
+  const { homeTeamId, awayTeamId, stadiumId, kickoff, mainReferee, linesmen } = match;
+  const [linesman1, linesman2] = linesmen;
+  const [date, time] = isoToCairo(kickoff).split('T');
+  return { homeTeamId, awayTeamId, stadiumId, date, time, mainReferee, linesman1, linesman2 };
 }
