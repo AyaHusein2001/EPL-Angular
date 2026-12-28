@@ -135,11 +135,10 @@ describe('EditMatch', () => {
 
   it('should validate like the create form', async () => {
     await open();
-    await (await select('Away team')).clickOptions({ text: 'Zamalek' });
     await (await input('Date')).setValue('01/02/2027');
     await (await input('First linesman')).setValue('Karim Mansour');
     await click('Save changes');
-    for (const label of ['Away team', 'Date', 'First linesman']) {
+    for (const label of ['Date', 'First linesman']) {
       expect(await (await field(label)).hasErrors(), label).toBe(true);
     }
     expect(api.update).not.toHaveBeenCalled();

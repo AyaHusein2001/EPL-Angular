@@ -28,8 +28,9 @@
         [pending]="pending()"
         [error]="error()"
         (save)="update(data.match.id, $event)"
-      />
-      <a matButton class="mt-4" [routerLink]="['/matches', data.match.id]">Cancel</a>
+      >
+        <a matButton="outlined" [routerLink]="['/matches', data.match.id]">Cancel</a>
+      </app-match-form>
     }
   } @else {
     <div role="alert" class="mt-6 rounded-lg bg-error-container p-4 text-on-error-container">

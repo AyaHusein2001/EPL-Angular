@@ -8,7 +8,7 @@
   <mat-form-field appearance="outline">
     <mat-label>Home team</mat-label>
     <mat-select [formField]="form.homeTeamId">
-      @for (team of teams(); track team.id) {
+      @for (team of homeChoices(); track team.id) {
         <mat-option [value]="team.id">
           <app-team-crest class="mr-2 size-6 align-middle" [team]="team" />{{ team.name }}
         </mat-option>
@@ -20,7 +20,7 @@
   <mat-form-field appearance="outline">
     <mat-label>Away team</mat-label>
     <mat-select [formField]="form.awayTeamId">
-      @for (team of teams(); track team.id) {
+      @for (team of awayChoices(); track team.id) {
         <mat-option [value]="team.id">
           <app-team-crest class="mr-2 size-6 align-middle" [team]="team" />{{ team.name }}
         </mat-option>
@@ -92,14 +92,12 @@
     <mat-error><app-field-error [field]="form.linesman2()" /></mat-error>
   </mat-form-field>
 
-  <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
-  <button
-    matButton="filled"
-    type="submit"
-    class="sm:col-span-2"
-    [disabled]="pending()"
-    disabledInteractive
-  >
-    {{ pending() ? 'Saving…' : submitLabel() }}
-  </button>
+  <div class="flex flex-wrap justify-end gap-2 sm:col-span-2">
+    <!-- The page projects its Cancel link here. -->
+    <ng-content />
+    <!-- disabledInteractive keeps keyboard focus on the button while it is disabled. -->
+    <button matButton="filled" type="submit" [disabled]="pending()" disabledInteractive>
+      {{ pending() ? 'Saving…' : submitLabel() }}
+    </button>
+  </div>
 </form>

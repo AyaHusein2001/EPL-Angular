@@ -1,4 +1,4 @@
-import { Component, input, linkedSignal, output } from '@angular/core';
+import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import { disabled, form, FormField, FormRoot, required } from '@angular/forms/signals';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -59,6 +59,13 @@ export class MatchForm {
   /** The date picker takes only today and later days. */
   protected readonly dateFilter = (day: string | null): boolean => !!day && day >= this.today;
   private readonly model = linkedSignal(() => valuesOf(this.match()));
+  /** Each list leaves out the team chosen in the other one. */
+  protected readonly homeChoices = computed(() =>
+    this.teams().filter((team) => team.id !== this.model().awayTeamId),
+  );
+  protected readonly awayChoices = computed(() =>
+    this.teams().filter((team) => team.id !== this.model().homeTeamId),
+  );
   readonly form = form(
     this.model,
     (path) => {

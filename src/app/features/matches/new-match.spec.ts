@@ -70,6 +70,13 @@ describe('NewMatch', () => {
     await input.setValue(value);
     await input.blur();
   }
+  async function optionsOf(label: string): Promise<string[]> {
+    const select = (await (await field(label)).getControl(MatSelectHarness))!;
+    await select.open();
+    const texts = await Promise.all((await select.getOptions()).map((o) => o.getText()));
+    await select.close();
+    return texts;
+  }
   async function choose(label: string, text: string): Promise<void> {
     await (await (await field(label)).getControl(MatSelectHarness))!.clickOptions({ text });
   }
@@ -115,27 +122,17 @@ describe('NewMatch', () => {
 
   it('should offer the existing teams and stadiums, by name', async () => {
     await open();
-    const optionsOf = async (label: string) => {
-      const select = (await (await field(label)).getControl(MatSelectHarness))!;
-      await select.open();
-      const texts = await Promise.all((await select.getOptions()).map((o) => o.getText()));
-      await select.close();
-      return texts;
-    };
     expect(await optionsOf('Home team')).toEqual(['Al Ahly', 'Zamalek']);
     expect(await optionsOf('Away team')).toEqual(['Al Ahly', 'Zamalek']);
     expect(await optionsOf('Stadium')).toEqual(['Suez Stadium, Suez']);
   });
 
-  it('should refuse the same team twice, whichever is chosen last', async () => {
+  it('should leave the team chosen in one list out of the other', async () => {
     await open();
-    await fillIn();
     await choose('Home team', 'Al Ahly');
-    expect(await errorsOf('Away team')).toEqual(['Choose a different team from the home team.']);
-    await click('Add match');
-    expect(create).not.toHaveBeenCalled();
+    expect(await optionsOf('Away team')).toEqual(['Zamalek']);
     await choose('Away team', 'Zamalek');
-    expect(await errorsOf('Away team')).toEqual([]);
+    expect(await optionsOf('Home team')).toEqual(['Al Ahly']);
   });
 
   it('should refuse a time that has passed in Cairo', async () => {
